@@ -107,12 +107,13 @@ def dataset(client: Client, questions: list[str]) -> str:
     return name
 
 
-def experiment(kind: str, version: str, questions: list[str], client: Client | None) -> list[dict]:
+def experiment(kind: str, version: str, questions: list[str], client: Client | None, pause: float) -> list[dict]:
     run = KINDS[kind][0]
     rows = []
 
     def target(inputs: dict) -> dict:
         out = run(inputs["question"], version)
+        time.sleep(pause)
         rows.append({"question": inputs["question"], **out})
         return out
 
@@ -131,6 +132,8 @@ def main() -> None:
     parser.add_argument("kind", choices=KINDS)
     parser.add_argument("versions", nargs="*", help="defaults to every variant")
     parser.add_argument("--limit", type=int, default=len(QUESTIONS), help="use only the first N questions")
+    parser.add_argument("--pause", type=float, default=0,
+                        help="seconds between runs. Groq's free plan needs about 40 for write, or waiting skews the timings")
     args = parser.parse_args()
     if not llm.available():
         parser.error("Set GROQ_API_KEY in .env first.")
@@ -140,7 +143,7 @@ def main() -> None:
 
     questions = QUESTIONS[:args.limit]
     client = Client() if config.os.getenv("LANGSMITH_API_KEY") else None
-    results = {v: experiment(args.kind, v, questions, client) for v in versions}
+    results = {v: experiment(args.kind, v, questions, client, args.pause) for v in versions}
 
     out = HERE / "results" / f"{args.kind}-{datetime.now():%Y%m%d-%H%M%S}.json"
     out.parent.mkdir(exist_ok=True)

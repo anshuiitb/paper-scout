@@ -21,7 +21,7 @@ GROQ_API_KEY = os.getenv("GROQ_API_KEY", "")
 # Planning is easy, so it runs on a smaller model. That also spreads load over two rate limits.
 PLAN_MODEL = os.getenv("PLAN_MODEL") or "openai/gpt-oss-20b"
 WRITE_MODEL = os.getenv("WRITE_MODEL") or "openai/gpt-oss-120b"
-JUDGE_MODEL = os.getenv("JUDGE_MODEL") or "llama-3.3-70b-versatile"
+JUDGE_MODEL = os.getenv("JUDGE_MODEL") or "qwen/qwen3.8-27b"  # a different family from the writer, so it does not favour its own style
 
 MIN_PAPERS = 3  # widen the search once below this
 PAPERS_TO_SCORE = _int("PAPERS_TO_SCORE", 16)
