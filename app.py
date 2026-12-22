@@ -158,7 +158,7 @@ def plan_page(pause: dict) -> None:
         submitted = st.form_submit_button("Search for papers", type="primary")
     if submitted:
         answer = {"aspects": [s for a in aspects.splitlines() if (s := squash(a))][:5],
-                  "queries": [s for q in queries.splitlines() if (s := squash(q))][:6]}
+                  "queries": [s for q in queries.splitlines() if (s := squash(q))][:config.MAX_SEARCHES]}
         if answer["aspects"] and answer["queries"]:
             advance(Command(resume=answer), "search")
         else:

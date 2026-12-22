@@ -3,6 +3,7 @@
 import hashlib
 import hmac
 import logging
+import re
 import secrets
 from typing import Literal
 
@@ -18,9 +19,16 @@ log = logging.getLogger(__name__)
 answers = Cache(400)
 
 
+class NamedPaper(BaseModel):
+    name: str = Field(description="The method, model or dataset exactly as the question writes it")
+    title: str = Field(description="Exact title of the paper that introduced it, or empty if you are not sure")
+
+
 class Plan(BaseModel):
     aspects: list[str] = Field(description="Self-contained questions that cover what was asked")
     queries: list[str] = Field(description="Keyword search queries")
+    named: list[NamedPaper] = Field(description="Specific methods, models, datasets or papers named in the question. "
+                                                "Not fields or general techniques. Usually empty")
 
 
 class Review(BaseModel):
@@ -104,7 +112,8 @@ def fenced(text: str) -> str:
 
 
 def make_plan(question: str, version: str | None = None) -> Plan:
-    return ask(config.PLAN_MODEL, prompts.plan_prompt(version), Plan, "plan", question=question)
+    """Groq's free plan allows the planning model 100 requests a day, so the checking model stands in after that."""
+    return ask_first([config.PLAN_MODEL, config.CHECK_MODEL], prompts.plan_prompt(version), Plan, "plan", question=question)
 
 
 def write_review(question: str, aspects: list[str], evidence: list[dict], version: str | None = None) -> Review:
@@ -125,9 +134,21 @@ def compare_settings(model: str) -> dict:
     return {"reasoning_effort": "low"} if model.startswith("openai/gpt-oss") else {"max_tokens": 950}
 
 
+# Words that claim a reason or draw a conclusion. Models often add their own here.
+REASONING = re.compile(r"\b(?:because|due to|owing to|thanks to|thereby|thus|therefore|hence|(?:which )?(?:suggest|indicat|show|"
+                       r"demonstrat|highlight|reflect|imply)(?:s|ing|es)?(?: that)?|(?:which )?impli(?:es|ed))\b[^.;]*", re.I)
+
+
+def with_reminder(sentence: str) -> str:
+    """Point the checker at the part of a sentence that gives a reason, which it otherwise tends to skim over."""
+    reason = REASONING.search(sentence)
+    # At the start it is the main claim ("Results show ..."), not a reason added to one.
+    return f'{sentence} (Reasoning to check: "{reason[0].strip()}")' if reason and reason.start() > 30 else sentence
+
+
 def compare_with_sources(claims: list[dict], evidence: list[dict]) -> Verdicts:
     """Judge whether each sentence keeps the meaning of the passages it cites."""
-    sentences = "\n".join(f"{i}. {c['text']}" for i, c in enumerate(claims, 1))
+    sentences = "\n".join(f"{i}. {with_reminder(c['text'])}" for i, c in enumerate(claims, 1))
     cited = {n for c in claims for n in c["ids"]}
     return ask_first([config.CHECK_MODEL, config.CHECK_BACKUP], prompts.check_prompt(), Verdicts, "compare",
                      compare_settings, sentences=sentences, excerpts=fenced(format_excerpts(evidence, cited)))

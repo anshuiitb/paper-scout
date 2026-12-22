@@ -29,6 +29,8 @@ CHECK_BACKUP = os.getenv("CHECK_BACKUP") or WRITE_MODEL
 CHECK_BATCH = 8  # sentences per call, to stay under that limit
 SAFETY_MODEL = os.getenv("SAFETY_MODEL") or "openai/gpt-oss-safeguard-20b"
 
+MAX_NAMED = 5  # papers the question names that get their own searches
+MAX_SEARCHES = 8  # Hugging Face allows 50 in five minutes
 MIN_PAPERS = 3  # widen the search once below this
 PAPERS_TO_SCORE = _int("PAPERS_TO_SCORE", 16)
 SEARCH_SECONDS = 6  # a source slower than this is skipped

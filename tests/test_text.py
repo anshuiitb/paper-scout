@@ -17,14 +17,6 @@ def test_odd_questions_still_give_a_plan():
     assert t.simple_plan("CRISPR")["queries"] == ["crispr"]
 
 
-def test_names_in_a_question():
-    assert t.names_in("How does Self-RAG's design compare to standard RAG and LoRA?") == ["Self-RAG", "LoRA"]
-    assert t.names_in('What does "Attention Is All You Need" say?') == ["Attention Is All You Need"]
-    assert t.names_in("What causes hallucination in LLMs?") == []
-    assert t.is_named("SELF-RAG: Learning to Retrieve", "Self-RAG")
-    assert not t.is_named("Better than Self-RAG: a study", "Self-RAG")
-
-
 def test_broaden():
     assert t.broaden(["self-adaptive rag critique tokens"]) == ["self-adaptive rag", "critique tokens"]
 

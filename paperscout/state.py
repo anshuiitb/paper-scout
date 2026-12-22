@@ -11,6 +11,7 @@ class State(TypedDict, total=False):
     autopilot: bool  # skip the two approval steps
     aspects: list[str]
     queries: list[str]
+    named: list[dict]  # papers the question names: {"name", "title"}
     blocked: str  # why the question was refused
     quotes_only: bool  # keep language models out of this run
     widened: bool

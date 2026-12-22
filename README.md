@@ -39,7 +39,7 @@ The two yellow nodes pause the graph with `interrupt()` until you answer.
 | Node | What it does |
 |---|---|
 | `guard` | Refuses harmful questions and attempts to take over the AI |
-| `plan` | Splits the question into parts and writes search queries. A method or paper the question names, such as Self-RAG, also gets a search of its own |
+| `plan` | Splits the question into parts and writes search queries. Papers the question names, such as Self-RAG, also get searches of their own |
 | `review_plan` | **You edit the plan**. Edits are screened like the question |
 | `search` | Queries arXiv and Europe PMC in parallel, without waiting long for a slow one |
 | `widen` | Adds shorter queries, once, if fewer than 3 papers match |
@@ -56,9 +56,17 @@ The two yellow nodes pause the graph with `interrupt()` until you answer.
 Two checks run side by side:
 
 1. **Rules and a ranking model** catch missing citations, figures that are not in the source, limits turned around ("up to 3" for "no less than 3"), and passages on another subject.
-2. **A second language model** compares meaning. It looks for reversed findings, possibilities stated as facts, and missing conditions, such as a result measured only after a treatment.
+2. **A second language model** compares meaning. It looks for reversed findings, possibilities stated as facts, missing conditions, such as a result measured only after a treatment, statements moved to another subject, and reasons the source does not give.
 
-`python -m evals.run_check` measures this on 30 labelled sentences, half of them distorted. The rules alone caught 2 of 15 distortions. With the second model, the check caught 14 or 15 of 15, depending on the model, and kept all 15 faithful sentences.
+`python -m evals.run_check` measures this on 46 labelled sentences, half of them distorted. The rules alone caught 2 of 23 distortions. With Qwen as the second model, one run caught 22 of 23 and kept 22 of 23 faithful sentences. The prompt was tuned on 28 of the sentences. On the other 18, it caught all 9 distortions and kept all 9 faithful ones.
+
+## How named papers are found
+
+A search for "Self-RAG retrieval policy" can miss the Self-RAG paper, and "ResNet" is not in the title of the paper that introduced it. So for up to five names in a question:
+
+1. The planning model gives the original title if it knows it, such as "Deep Residual Learning for Image Recognition" for ResNet.
+2. That title, or the name if there is no title, gets its own search. A title the model made up matches nothing, so it is ignored.
+3. Without a title, a paper counts if it is called that name or its abstract introduces it ("we propose ... (CRAG)"). Several papers can share a name, so the one closest to the question wins.
 
 ## How passages are found
 
@@ -153,6 +161,7 @@ paperscout/
   models.py             The two ranking models
   ranking.py            Scoring shared by rank and retrieve
   checks.py             Claim checking and quoted answers
+  names.py              Papers the question names, even when their titles differ
   text.py               Chunking, keyword ranking and the planner used without a key
   report.py             BibTeX and Markdown downloads
   config.py             Settings from .env

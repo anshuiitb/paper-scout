@@ -8,8 +8,9 @@ from ..state import State
 
 
 def preselect(papers: list[Paper]) -> list[str]:
-    """Ids of the papers ticked by default: relevant ones, and always the best two."""
-    return [p["id"] for i, p in enumerate(papers[:config.PAPERS_PRESELECTED]) if i < 2 or p["score"] > config.RELEVANT]
+    """Ids of the papers ticked by default: relevant ones, any the question names, and always the best two."""
+    return [p["id"] for i, p in enumerate(papers[:config.PAPERS_PRESELECTED])
+            if i < 2 or p["score"] > config.RELEVANT or p.get("named")]
 
 
 def review_papers(state: State) -> State:

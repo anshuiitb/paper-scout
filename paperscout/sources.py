@@ -32,6 +32,7 @@ class Paper(TypedDict):
     pmcid: NotRequired[str]
     doi: NotRequired[str]
     score: NotRequired[float]
+    named: NotRequired[bool]  # the question names this paper
     full_text: NotRequired[bool]
 
 
