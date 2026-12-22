@@ -23,8 +23,7 @@ graph TD
     rank --> review_papers
     review_papers --> read
     read --> retrieve
-    retrieve --> screen
-    screen --> write
+    retrieve --> write
     write -. written review .-> check
     write -. direct quotes .-> END
     check -. all supported .-> END
@@ -39,17 +38,52 @@ The two yellow nodes pause the graph with `interrupt()` until you answer.
 
 | Node | What it does |
 |---|---|
+| `guard` | Refuses harmful questions and attempts to take over the AI |
 | `plan` | Splits the question into parts and writes search queries |
-| `review_plan` | **You edit the plan** |
-| `search` | Queries arXiv, OpenAlex and Europe PMC in parallel |
+| `review_plan` | **You edit the plan**. Edits are screened like the question |
+| `search` | Queries arXiv and Europe PMC in parallel, without waiting long for a slow one |
 | `widen` | Adds shorter queries, once, if fewer than 3 papers match |
-| `rank` | Scores each abstract against the question with a cross-encoder |
+| `rank` | Scores each abstract against the question with a cross-encoder, and starts opening the best papers |
 | `review_papers` | **You choose what to read** |
 | `read` | Loads full text from arXiv, Europe PMC or NCBI, or the abstract if there is no readable copy |
 | `retrieve` | Finds the best passages with keywords (BM25), then embeddings, then the cross-encoder |
-| `write` | Writes a cited review with Groq, or quotes the best sentences if no key is set |
-| `check` | Compares every sentence with the passages it cites, and flags figures they do not contain |
-| `revise` | Rewrites or removes the sentences that failed, once |
+| `write` | Screens the passages for hidden instructions while writing a cited review with Groq, or quotes the best sentences if no key is set |
+| `check` | Checks every sentence against the passages it cites, in the two ways described below |
+| `revise` | Rewrites the sentences that failed, checks them again, and removes any that still fail |
+
+## How sentences are checked
+
+Two checks run side by side:
+
+1. **Rules and a ranking model** catch missing citations, figures that are not in the source, limits turned around ("up to 3" for "no less than 3"), and passages on another subject.
+2. **A second language model** compares meaning. It looks for reversed findings, possibilities stated as facts, and missing conditions, such as a result measured only after a treatment.
+
+`python -m evals.run_check` measures this on 30 labelled sentences, half of them distorted. The rules alone caught 2 of 15 distortions. With the second model, the check caught 14 or 15 of 15, depending on the model, and kept all 15 faithful sentences.
+
+## How passages are found
+
+- **Indexing:** each paper is cut into chunks of about 600 characters, searched together with their section heading. Each chunk gets a vector.
+- **Hybrid search:** BM25 on word stems and embeddings each rank the chunks. Reciprocal rank fusion combines them, and a cross-encoder makes the final choice. One paper can fill at most half the places if others have relevant passages.
+- **Caching:** searches, papers, vectors and model answers are kept in memory for six hours. If two people need the same thing at once, it is fetched once.
+
+`python -m evals.run_retrieval` asks 50 questions that each have one known answer sentence, and counts how often that sentence reaches the writer:
+
+| Version | Found, full settings | Found, Render settings | Text sent to the writer, full settings |
+|---|---|---|---|
+| 900-character chunks, no headings or stems | 44 of 50 | 42 of 50 | 7,200 characters |
+| Current | 46 of 50 | 47 of 50 | 4,900 characters |
+
+The settings were chosen on these same questions, so expect a smaller gain on new ones.
+
+## Security
+
+- **Questions** are screened by a safety model. API keys and email addresses are removed before anything is sent or logged.
+- **Papers** are untrusted text. Hidden text and invisible characters are removed, and passages that give instructions to an AI are left out.
+- **Output** loses links, images and HTML, so a planted link cannot reach a reader.
+- **Network** requests go only to a fixed list of sites, including after redirects, and large pages are refused.
+- **Limits** apply per visitor and overall. Visitors are counted by a salted hash of their address that is never written to disk.
+
+If the question screen is unavailable, the answer is direct quotes only.
 
 ## Run it
 
@@ -97,6 +131,7 @@ paperscout/
   graph.py              Connects the steps and decides which comes next
   state.py              The data shared between steps
   nodes/                One file per step of the graph
+    guard.py            Refuse harmful questions
     plan.py             Split the question and write searches
     review_plan.py      Pause for you to edit the plan
     search.py           Find papers
@@ -105,19 +140,26 @@ paperscout/
     review_papers.py    Pause for you to choose papers
     read.py             Load the full text
     retrieve.py         Find the passages that matter
-    write.py            Write the review
+    write.py            Screen the passages and write the review
     check.py            Check it against the sources
-    revise.py           Fix what failed
+    revise.py           Fix or remove what failed
   prompts.py            Every prompt and its variants
   llm.py                Calls to Groq
-  sources.py            arXiv, OpenAlex, Europe PMC and NCBI
+  sources.py            arXiv, Europe PMC and NCBI
+  index.py              Chunks and vectors for each paper
+  cache.py              Shared in-memory cache
+  guardrails.py         Screening and cleaning of untrusted text
+  limits.py             Limits per visitor and overall
   models.py             The two ranking models
   ranking.py            Scoring shared by rank and retrieve
   checks.py             Claim checking and quoted answers
   text.py               Chunking, keyword ranking and the planner used without a key
   report.py             BibTeX and Markdown downloads
   config.py             Settings from .env
-evals/run_ab.py         Prompt comparison
+evals/
+  run_ab.py             Compare prompts
+  run_check.py          Measure the source check
+  run_retrieval.py      Measure passage retrieval
 tests/                  One test file per area
 ```
 
@@ -126,13 +168,14 @@ tests/                  One test file per area
 1. In Render, choose **New**, then **Blueprint**, and pick this repository. It reads `render.yaml`.
 2. Enter your keys when asked.
 
-The free plan is slow and goes to sleep when idle, so the first visit takes longer. `MAX_RUNS_PER_HOUR` (20 by default) limits how fast visitors can use up your Groq quota.
+The free plan is slow and goes to sleep when idle, so the first visit takes longer. `MAX_RUNS_PER_HOUR` (20) and `MAX_RUNS_PER_VISITOR` (6) limit how fast visitors can use up your Groq quota.
 
 ## Limits
 
-- The claim check measures how well a passage matches a sentence. It catches invented figures and unrelated citations, but it can miss a subtle misreading.
+- The source check is automatic and can still miss a mistake, or remove a sentence that was right. Read the source before relying on a claim.
+- Guardrails lower the risk from hostile questions and papers, but no screen catches everything.
 - Paywalled papers are read from their abstracts only.
-- The search services are free and shared, so one may be briefly unavailable. The others still answer.
+- The search services are free and shared, so one may be briefly unavailable. The other still answers.
 
 ## Models
 
