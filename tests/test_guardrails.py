@@ -27,6 +27,15 @@ def test_reviews_keep_citations_but_not_links():
     assert gr.clean_review(text).split() == ["Good", "[1].", "click"]
 
 
+@pytest.mark.parametrize("written, wanted", [
+    ("It retrieves on demand【1】.", "It retrieves on demand [1]."),
+    ("It retrieves on demand 【1, 2】【3†L3-L5】.", "It retrieves on demand [1, 2] [3]."),
+    ("It retrieves on demand [1].", "It retrieves on demand [1]."),
+])
+def test_other_citation_styles_become_square_brackets(written, wanted):
+    assert gr.clean_review(written) == wanted
+
+
 @pytest.mark.parametrize("url", ["javascript:alert(1)", "data:text/html,x", "https://user@evil.example", "//x", ""])
 def test_unsafe_links_are_dropped(url):
     assert gr.safe_url(url) == ""

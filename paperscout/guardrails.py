@@ -79,12 +79,17 @@ def screen_passages(passages: list[dict]) -> list[dict]:
 
 # ---------- Text going out ----------
 
+# The gpt-oss models sometimes cite as 【1】 or 【1†L3-L5】 instead of [1].
+WIDE_CITATION = re.compile(r"\s*[【［]\s*(\d+(?:\s*,\s*\d+)*)\s*(?:†[^】］]*)?[】］]")
+
+
 def clean_review(review: str) -> str:
-    """Remove images, links and HTML. The review only needs [n] citations, and a link could lead anywhere."""
+    """Remove images, links and HTML, and write every citation as [n]. A link could lead anywhere."""
     review = re.sub(r"!\[([^\]]*)\]\([^)]*\)", "", review)
     review = re.sub(r"\[([^\]]*)\]\([^)]*\)", lambda m: f"[{m[1]}]" if m[1].strip().isdigit() else m[1], review)
     review = re.sub(r"<!--.*?-->|</?[a-zA-Z][^>]*>", "", review, flags=re.S)
-    return re.sub(r"\b(?:https?://|www\.)\S+", "", review)
+    review = re.sub(r"\b(?:https?://|www\.)\S+", "", review)
+    return WIDE_CITATION.sub(r" [\1]", review)
 
 
 def safe_url(url: str) -> str:
