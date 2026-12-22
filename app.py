@@ -211,7 +211,10 @@ def result_page(result: dict) -> None:
         if result.get("remarks"):
             st.caption(plain(result["remarks"]))
 
-    if claims:
+    if claims and not result.get("compared"):
+        st.write("The sentences above passed only the quick check of topics and figures. Their meaning was not compared "
+                 "with the sources, so read the source before relying on a claim.")
+    elif claims:
         st.write("Every sentence above passed the source check. The check is automatic and can miss things, so read "
                  "the source before relying on a claim.")
     else:
