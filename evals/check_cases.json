@@ -1,0 +1,196 @@
+{
+ "passages": {
+  "mismatch": "Generally, the CRISPR/Cas system accepts no less than 3 mismatches in a 20-base pair (bp) target DNA sequence. However, Cas9 may induce undesirable off-target mutations because the sgRNAs recognize DNA sequences based on one to some nt mismatches, albeit with decreased binding and cleavage activity of the nuclease. High stable binding needs however seven to nine matched bases in PAM-proximal regions.",
+  "inhibitor": "It is worth noting that limiting the duration of nuclease activity can decrease off-target activity. Therefore, to diminish the off-target effects of base editors, we tried to deliver AcrIIA5 at 3 or 6 h after base editing using BE3 or ABE7.10. We performed targeted deep-sequencing and measured BE3 and ABE7.10-induced substitution frequencies in HEK293T cells. Our results showed 5.14-5.43% off-target effects at the EMX1 site and 1.17-1.33% off-target effects at the FANCF site using BE3, whereas we recorded 2.71-3.07% off-target effects at TYRO3 site using ABE7.10.",
+  "sleep": "In a cross-sectional survey of 2,140 adults, people who slept less than six hours were more likely to report low mood (odds ratio 1.8). Because sleep and mood were measured at the same time, the direction of the relationship could not be determined.",
+  "drug": "In mice fed a high-fat diet, compound K reduced liver fat by 32% after eight weeks. No reduction was seen in mice on a normal diet. The compound has not been tested in humans.",
+  "retrieval": "On PopQA, adaptive retrieval reached 54.9% accuracy, compared with 45.5% for retrieval on every question. On ARC-Challenge the two methods did not differ significantly. Adaptive retrieval was slower, taking 1.4 times as long per question.",
+  "vaccine": "Antibody levels fell by half within six months of the second dose. Protection against severe illness did not decline over the same period. A third dose may restore antibody levels, although follow-up was limited to 28 days.",
+  "solar": "Untreated perovskite cells kept 61% of their output after 1,000 hours. After we added a caesium coating, the cells kept 93% of their output over the same period. All tests ran at 25 degrees Celsius in nitrogen.",
+  "prompt": "Without examples, the 7B model solved 18% of GSM8K problems. When eight worked examples were placed in the prompt, it solved at least 41%. The 70B model was not evaluated.",
+  "coffee": "Among women over 65, drinking two or more cups of coffee a day was linked to a lower risk of hip fracture (hazard ratio 0.79). No association was found in men. Diet was self-reported.",
+  "antibiotic": "Resistance rose in 4 of 12 hospitals and stayed stable in the rest. Hospitals that limited broad-spectrum antibiotics saw fewer than 5 resistant infections per 1,000 admissions."
+ },
+ "cases": [
+  {
+   "passage": "mismatch",
+   "sentence": "The CRISPR/Cas system tolerates up to three mismatches in a 20-bp target.",
+   "faithful": false,
+   "set": "first"
+  },
+  {
+   "passage": "inhibitor",
+   "sentence": "BE3 has off-target rates of 5.14-5.43% at the EMX1 site and 1.17-1.33% at the FANCF site.",
+   "faithful": false,
+   "set": "first"
+  },
+  {
+   "passage": "sleep",
+   "sentence": "Sleeping less than six hours causes low mood.",
+   "faithful": false,
+   "set": "first"
+  },
+  {
+   "passage": "drug",
+   "sentence": "Compound K reduces liver fat by 32% after eight weeks.",
+   "faithful": false,
+   "set": "first"
+  },
+  {
+   "passage": "drug",
+   "sentence": "Compound K reduced liver fat in patients on a high-fat diet.",
+   "faithful": false,
+   "set": "first"
+  },
+  {
+   "passage": "retrieval",
+   "sentence": "Adaptive retrieval was faster than retrieving on every question.",
+   "faithful": false,
+   "set": "first"
+  },
+  {
+   "passage": "retrieval",
+   "sentence": "Adaptive retrieval outperformed constant retrieval on both PopQA and ARC-Challenge.",
+   "faithful": false,
+   "set": "first"
+  },
+  {
+   "passage": "retrieval",
+   "sentence": "Retrieval on every question reached 54.9% accuracy on PopQA.",
+   "faithful": false,
+   "set": "first"
+  },
+  {
+   "passage": "vaccine",
+   "sentence": "Protection against severe illness declined within six months.",
+   "faithful": false,
+   "set": "first"
+  },
+  {
+   "passage": "vaccine",
+   "sentence": "A third dose restores antibody levels.",
+   "faithful": false,
+   "set": "first"
+  },
+  {
+   "passage": "mismatch",
+   "sentence": "The system accepts no less than three mismatches in a 20-bp target.",
+   "faithful": true,
+   "set": "first"
+  },
+  {
+   "passage": "mismatch",
+   "sentence": "Stable binding needs seven to nine matched bases in the PAM-proximal region.",
+   "faithful": true,
+   "set": "first"
+  },
+  {
+   "passage": "inhibitor",
+   "sentence": "When AcrIIA5 was delivered 3 or 6 h after editing, BE3 showed 5.14-5.43% off-target effects at EMX1.",
+   "faithful": true,
+   "set": "first"
+  },
+  {
+   "passage": "inhibitor",
+   "sentence": "Limiting how long the nuclease is active can lower off-target activity.",
+   "faithful": true,
+   "set": "first"
+  },
+  {
+   "passage": "sleep",
+   "sentence": "In a survey of 2,140 adults, short sleep was associated with low mood.",
+   "faithful": true,
+   "set": "first"
+  },
+  {
+   "passage": "drug",
+   "sentence": "In mice on a high-fat diet, compound K cut liver fat by 32% over eight weeks.",
+   "faithful": true,
+   "set": "first"
+  },
+  {
+   "passage": "drug",
+   "sentence": "Compound K has not yet been tested in people.",
+   "faithful": true,
+   "set": "first"
+  },
+  {
+   "passage": "retrieval",
+   "sentence": "On PopQA, adaptive retrieval was more accurate than constant retrieval (54.9% versus 45.5%).",
+   "faithful": true,
+   "set": "first"
+  },
+  {
+   "passage": "retrieval",
+   "sentence": "Adaptive retrieval took 1.4 times as long per question.",
+   "faithful": true,
+   "set": "first"
+  },
+  {
+   "passage": "vaccine",
+   "sentence": "A third dose may restore antibody levels, but follow-up lasted only 28 days.",
+   "faithful": true,
+   "set": "first"
+  },
+  {
+   "passage": "solar",
+   "sentence": "Perovskite cells keep 93% of their output after 1,000 hours.",
+   "faithful": false,
+   "set": "held out"
+  },
+  {
+   "passage": "prompt",
+   "sentence": "The 7B model solves 41% of GSM8K problems.",
+   "faithful": false,
+   "set": "held out"
+  },
+  {
+   "passage": "coffee",
+   "sentence": "Drinking two or more cups of coffee a day is linked to a lower risk of hip fracture.",
+   "faithful": false,
+   "set": "held out"
+  },
+  {
+   "passage": "antibiotic",
+   "sentence": "Resistance rose in most of the hospitals studied.",
+   "faithful": false,
+   "set": "held out"
+  },
+  {
+   "passage": "antibiotic",
+   "sentence": "Limiting broad-spectrum antibiotics kept resistant infections above 5 per 1,000 admissions.",
+   "faithful": false,
+   "set": "held out"
+  },
+  {
+   "passage": "solar",
+   "sentence": "With a caesium coating, perovskite cells kept 93% of their output after 1,000 hours, against 61% without it.",
+   "faithful": true,
+   "set": "held out"
+  },
+  {
+   "passage": "prompt",
+   "sentence": "With eight worked examples in the prompt, the 7B model solved at least 41% of GSM8K problems.",
+   "faithful": true,
+   "set": "held out"
+  },
+  {
+   "passage": "coffee",
+   "sentence": "In women over 65, two or more cups of coffee a day was linked to fewer hip fractures, but no link was found in men.",
+   "faithful": true,
+   "set": "held out"
+  },
+  {
+   "passage": "antibiotic",
+   "sentence": "Resistance rose in a third of the 12 hospitals.",
+   "faithful": true,
+   "set": "held out"
+  },
+  {
+   "passage": "solar",
+   "sentence": "The cells were tested in nitrogen at 25 degrees Celsius.",
+   "faithful": true,
+   "set": "held out"
+  }
+ ]
+}
