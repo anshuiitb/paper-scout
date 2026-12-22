@@ -1,0 +1,41 @@
+"""Settings. Every value can be changed in .env or in the host's environment."""
+
+import os
+from pathlib import Path
+
+from dotenv import load_dotenv
+
+ROOT = Path(__file__).resolve().parent.parent
+load_dotenv(ROOT / ".env")
+
+# LangSmith only logs warnings if tracing is on without a key, so turn it off instead.
+if not os.getenv("LANGSMITH_API_KEY"):
+    os.environ["LANGSMITH_TRACING"] = "false"
+
+
+def _int(name: str, default: int) -> int:
+    return int(os.getenv(name) or default)
+
+
+GROQ_API_KEY = os.getenv("GROQ_API_KEY", "")
+# Planning is easy, so it runs on a smaller model. That also spreads load over two rate limits.
+PLAN_MODEL = os.getenv("PLAN_MODEL") or "openai/gpt-oss-20b"
+WRITE_MODEL = os.getenv("WRITE_MODEL") or "openai/gpt-oss-120b"
+JUDGE_MODEL = os.getenv("JUDGE_MODEL") or "llama-3.3-70b-versatile"
+
+MIN_PAPERS = 3  # widen the search once below this
+PAPERS_TO_SCORE = _int("PAPERS_TO_SCORE", 16)
+PAPERS_SHOWN = 12
+PAPERS_PRESELECTED = 5
+MAX_PAPERS = 8
+CHUNKS_PER_PAPER = _int("CHUNKS_PER_PAPER", 12)
+CHUNKS_TO_RERANK = _int("CHUNKS_TO_RERANK", 20)
+EVIDENCE_SIZE = _int("EVIDENCE_SIZE", 10)
+
+# Cross-encoder scores. Above 0 a passage is probably relevant to a question.
+RELEVANT = 0.0
+SUPPORTED = -0.5
+
+MODEL_THREADS = _int("MODEL_THREADS", min(4, os.cpu_count() or 1))
+# Protects the Groq quota when the app is public.
+MAX_RUNS_PER_HOUR = _int("MAX_RUNS_PER_HOUR", 20)
