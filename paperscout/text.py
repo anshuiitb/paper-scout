@@ -45,6 +45,25 @@ def normalize_title(title: str) -> str:
     return re.sub(r"[\W_]", "", title.lower())
 
 
+# ---------- Papers named in the question ----------
+
+QUOTED = re.compile(r"[\"\u201c]([^\"\u201c\u201d]{4,200})[\"\u201d]")
+# Fields and tools, not single papers. Searching for them alone finds nothing useful.
+TOO_BROAD = {"ai", "ml", "nlp", "llm", "llms", "rag", "gpu", "gpus", "api", "dna", "rna", "mrna", "mri", "usa", "uk", "eu", "crispr", "covid-19"}
+
+
+def names_in(question: str) -> list[str]:
+    """Paper titles in quotes, and method names such as Self-RAG or LoRA, that the question mentions."""
+    titles = [squash(t) for t in QUOTED.findall(question)]
+    words = [w for w in WORD.findall(QUOTED.sub(" ", question)) if sum(c.isupper() for c in w) >= 2]
+    return unique(titles + [w for w in words if w.lower() not in TOO_BROAD])[:2]
+
+
+def is_named(title: str, name: str) -> bool:
+    """Whether a paper is called this: "Self-RAG: Learning to Retrieve" is, "Better than Self-RAG" is not."""
+    return normalize_title(name) in (normalize_title(title), normalize_title(title.split(":")[0]))
+
+
 # ---------- Planning without a language model ----------
 
 def _topic(text: str) -> str:

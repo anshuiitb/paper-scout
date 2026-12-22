@@ -44,6 +44,7 @@ CACHE_SECONDS = _int("CACHE_SECONDS", 6 * 3600)  # 0 turns caching off
 
 # Cross-encoder scores. Above 0 a passage is probably relevant to a question.
 RELEVANT = 0.0
+RELEVANT_IF_NAMED = -3.0  # lower, because an original paper may not use the question's words. Unrelated text is near -10
 SUPPORTED = -0.5
 
 MODEL_THREADS = _int("MODEL_THREADS", min(4, os.cpu_count() or 1))

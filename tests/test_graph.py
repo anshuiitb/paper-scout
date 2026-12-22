@@ -54,6 +54,15 @@ def test_pauses_twice_and_uses_the_answers():
     assert [p["id"] for p in final["papers"]] == ["p2"] and final["queries"] == ["reflection"]
 
 
+def test_a_named_paper_is_searched_for_and_put_first(monkeypatch):
+    searched = []
+    named = {**paper(99), "title": "Self-RAG: Learning to Retrieve", "abstract": "Reflection."}
+    found = [paper(i) for i in range(20)] + [named]
+    monkeypatch.setattr("paperscout.nodes.search.search_papers", lambda qs: (searched.extend(qs), (found, []))[1])
+    state = run("How do reflection tokens steer retrieval in Self-RAG?")
+    assert searched[0] == "Self-RAG" and state["papers"][0]["id"] == "p99"
+
+
 def test_widens_the_search_once(monkeypatch):
     calls = []
     monkeypatch.setattr("paperscout.nodes.search.search_papers", lambda qs: (calls.append(qs), ([], []))[1])

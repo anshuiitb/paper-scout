@@ -39,11 +39,11 @@ The two yellow nodes pause the graph with `interrupt()` until you answer.
 | Node | What it does |
 |---|---|
 | `guard` | Refuses harmful questions and attempts to take over the AI |
-| `plan` | Splits the question into parts and writes search queries |
+| `plan` | Splits the question into parts and writes search queries. A method or paper the question names, such as Self-RAG, also gets a search of its own |
 | `review_plan` | **You edit the plan**. Edits are screened like the question |
 | `search` | Queries arXiv and Europe PMC in parallel, without waiting long for a slow one |
 | `widen` | Adds shorter queries, once, if fewer than 3 papers match |
-| `rank` | Scores each abstract against the question with a cross-encoder, and starts opening the best papers |
+| `rank` | Scores each abstract against the question with a cross-encoder, puts papers the question names first, and starts opening the best papers |
 | `review_papers` | **You choose what to read** |
 | `read` | Loads full text from arXiv, Europe PMC or NCBI, or the abstract if there is no readable copy |
 | `retrieve` | Finds the best passages with keywords (BM25), then embeddings, then the cross-encoder |
