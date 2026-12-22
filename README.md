@@ -2,6 +2,10 @@
 
 A literature research agent built with LangGraph. Ask a question, and it finds papers, reads them, and answers with passages you can check.
 
+**Live site:** https://paper-scout.onrender.com
+
+It runs on Render's free plan, which sleeps when nobody is using it. The first visit can take a minute to load, and a full review takes about two minutes.
+
 ## The graph
 
 ```mermaid
