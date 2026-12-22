@@ -37,3 +37,8 @@ def test_ranking():
     scores = t.bm25("reflection tokens", ["cats sit", "reflection tokens guide retrieval", "tokens cost money"])
     assert t.order(scores) == [1, 2, 0]
     assert t.order(t.fuse([scores, scores]))[0] == 1
+
+
+def test_keyword_search_matches_other_forms_of_a_word():
+    assert t.stem("retrieving") == t.stem("retrieved") == t.stem("retrieves")
+    assert t.bm25("fine-tuning models", ["we tuned the model", "cats sit"])[0] > 0

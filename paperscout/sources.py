@@ -3,8 +3,7 @@
 import re
 import threading
 import time
-from collections import OrderedDict
-from concurrent.futures import as_completed, wait
+from concurrent.futures import FIRST_COMPLETED, as_completed, wait
 from typing import NotRequired, TypedDict
 from warnings import filterwarnings
 
@@ -13,7 +12,8 @@ from bs4 import BeautifulSoup, XMLParsedAsHTMLWarning
 from langsmith import traceable
 from langsmith.utils import ContextThreadPoolExecutor
 
-from .config import OPENALEX_API_KEY, SEARCH_SECONDS
+from .cache import Cache
+from .config import SEARCH_SECONDS
 from .guardrails import clean_text, safe_url
 from .text import normalize_title, squash, tokenize
 
@@ -36,7 +36,7 @@ class Paper(TypedDict):
 
 
 # The only websites this app contacts for papers. Redirects are checked too.
-HOSTS = {"huggingface.co", "export.arxiv.org", "arxiv.org", "api.openalex.org", "www.ebi.ac.uk", "eutils.ncbi.nlm.nih.gov"}
+HOSTS = {"huggingface.co", "export.arxiv.org", "arxiv.org", "www.ebi.ac.uk", "eutils.ncbi.nlm.nih.gov"}
 MAX_BYTES = 12_000_000  # a larger page could use up a small server's memory
 
 
@@ -45,13 +45,14 @@ def _check_host(request: httpx.Request) -> None:
         raise httpx.RequestError(f"{request.url.host} is not an allowed source", request=request)
 
 
+# A connection that has not opened in 3 seconds rarely will, so try a new one instead of waiting.
 client = httpx.Client(timeout=20, follow_redirects=True, headers={"User-Agent": "paper-scout/2.0"},
                       event_hooks={"request": [_check_host]},
-                      transport=httpx.HTTPTransport(retries=1))
+                      transport=httpx.HTTPTransport(retries=2))
 
 
 def _get(url: str, timeout: float = 20, **params) -> httpx.Response:
-    with client.stream("GET", url, params=params or None, timeout=timeout) as response:
+    with client.stream("GET", url, params=params or None, timeout=httpx.Timeout(timeout, connect=3)) as response:
         response.raise_for_status()
         body = bytearray()
         for part in response.iter_bytes():
@@ -102,43 +103,10 @@ def _search_hugging_face(query: str) -> list[Paper]:
             for p in (row["paper"] for row in _get("https://huggingface.co/api/papers/search", q=query, limit=10).json())]
 
 
-def abstract_from_index(index: dict | None) -> str:
-    """OpenAlex stores abstracts as {word: [positions]}."""
-    placed = sorted((i, word) for word, positions in (index or {}).items() for i in positions)
-    return squash(" ".join(word for _, word in placed))
-
-
-def search_openalex(query: str) -> list[Paper]:
-    data = _get("https://api.openalex.org/works", timeout=10, search=query, filter="has_abstract:true",
-                select="id,ids,doi,title,authorships,abstract_inverted_index,publication_year,primary_location,locations",
-                **{"per-page": 6}, **({"api_key": OPENALEX_API_KEY} if OPENALEX_API_KEY else {})).json()
-    papers = []
-    for work in data["results"]:
-        fields = {
-            "title": _strip_tags(work.get("title")),
-            "authors": [a["author"]["display_name"] for a in work.get("authorships") or []
-                        if (a.get("author") or {}).get("display_name")],
-            "abstract": abstract_from_index(work.get("abstract_inverted_index")),
-            "year": str(work.get("publication_year") or ""),
-        }
-        links = " ".join(filter(None, [(work.get("ids") or {}).get("pmcid"),
-                                       *(l.get("landing_page_url") for l in work.get("locations") or [])]))
-        if arxiv := re.search(r"arxiv\.org/(?:abs|pdf)/(\d{4}\.\d{4,5})", links):
-            papers.append(_arxiv(arxiv[1], **fields))
-            continue
-        pmc = re.search(r"ncbi\.nlm\.nih\.gov/(?:pmc/)?articles/(?:PMC)?(\d+)", links, re.I)
-        source = (work.get("primary_location") or {}).get("source") or {}
-        papers.append({**fields, "id": work["id"], "url": work.get("doi") or work["id"],
-                       "venue": source.get("display_name") or "",
-                       "doi": (work.get("doi") or "").removeprefix("https://doi.org/"),
-                       "pmcid": f"PMC{pmc[1]}" if pmc else ""})
-    return papers
-
-
 def search_europe_pmc(query: str) -> list[Paper]:
     safe = re.sub(r'[():"]', " ", query)
     data = _get("https://www.ebi.ac.uk/europepmc/webservices/rest/search", format="json", resultType="core",
-                pageSize=4, query=f"({safe}) AND HAS_ABSTRACT:Y AND OPEN_ACCESS:Y").json()
+                pageSize=8, query=f"({safe}) AND HAS_ABSTRACT:Y AND OPEN_ACCESS:Y").json()
     return [{
         "id": f"epmc:{r['source']}/{r['id']}",
         "title": _strip_tags(r.get("title")).rstrip("."),
@@ -152,7 +120,7 @@ def search_europe_pmc(query: str) -> list[Paper]:
     } for r in data["resultList"]["result"]]
 
 
-SOURCES = {"arXiv": search_arxiv, "OpenAlex": search_openalex, "Europe PMC": search_europe_pmc}
+SOURCES = {"arXiv": search_arxiv, "Europe PMC": search_europe_pmc}
 
 
 def dedupe(papers: list[Paper]) -> list[Paper]:
@@ -177,22 +145,26 @@ def _readable(paper: Paper) -> bool:
     return bool(paper.get("arxiv_id") or paper.get("pmcid"))
 
 
-_cache: OrderedDict[tuple[str, str], list[Paper]] = OrderedDict()  # recent answers, to respect the services' limits
+_cache = Cache(300)  # recent answers, to respect the services' limits
 
 
 def _search_one(source: str, query: str) -> list[Paper] | None:
     """One query on one source, or None if the source failed."""
-    key = (source, query.lower())
-    if key not in _cache:
-        try:
-            papers = SOURCES[source](query)
-        except (httpx.HTTPError, ValueError, KeyError, TypeError, AttributeError):
-            return None
-        _cache[key] = papers
-        while len(_cache) > 300:
-            _cache.popitem(last=False)
-        return papers
-    return _cache[key]
+    try:
+        return _cache.get((source, query.lower()), lambda: SOURCES[source](query))
+    except (httpx.HTTPError, ValueError, KeyError, TypeError, AttributeError):
+        return None
+
+
+def wait_for_most(futures: list) -> None:
+    """Wait for every search, but once three in four are back, give the rest only a moment more."""
+    deadline = time.monotonic() + SEARCH_SECONDS
+    pending = set(futures)
+    while pending and (left := deadline - time.monotonic()) > 0:
+        _, pending = wait(pending, timeout=left, return_when=FIRST_COMPLETED)
+        if len(pending) <= len(futures) / 4:
+            wait(pending, timeout=min(1.5, max(0, deadline - time.monotonic())))
+            return
 
 
 @traceable(run_type="retriever")
@@ -201,7 +173,7 @@ def search_papers(queries: list[str]) -> tuple[list[Paper], list[str]]:
     jobs = [(source, query) for source in SOURCES for query in queries]
     pool = ContextThreadPoolExecutor(max_workers=len(jobs))
     futures = [pool.submit(_search_one, *job) for job in jobs]
-    wait(futures, timeout=SEARCH_SECONDS)
+    wait_for_most(futures)
     pool.shutdown(wait=False)
     results = [f.result() if f.done() else None for f in futures]
     answered = {source for (source, _), result in zip(jobs, results) if result is not None}

@@ -19,10 +19,6 @@ def test_dedupe_prefers_readable_copies():
     assert [p["id"] for p in s.dedupe([paper("x", "A b."), paper("arxiv:1", "a B", arxiv_id="1")])] == ["arxiv:1"]
 
 
-def test_abstract_index():
-    assert s.abstract_from_index({"world": [1], "Hello": [0]}) == "Hello world"
-
-
 def test_plain_tex():
     assert s.plain_tex(r"\sim 13\%") == "~ 13%"
     assert s.plain_tex(r"\mathbf{x}\leq\alpha_{1}") == "x≤α_1"
@@ -79,3 +75,10 @@ def test_arxiv_itself_is_the_backup(monkeypatch):
     monkeypatch.setattr(s, "_get", get)
     found = s.search_arxiv("self-rag")[0]
     assert (found["arxiv_id"], found["authors"], found["year"]) == ("2310.11511", ["Akari Asai"], "2023")
+
+
+def test_one_slow_search_does_not_hold_up_the_rest(monkeypatch):
+    monkeypatch.setattr(s, "SOURCES", {"A": lambda q: time.sleep(3 if q == "q4" else 0) or [paper(q)]})
+    start = time.time()
+    found, failed = s.search_papers([f"q{i}" for i in range(5)])
+    assert len(found) == 1 and failed == [] and time.time() - start < 2.5

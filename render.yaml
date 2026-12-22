@@ -20,8 +20,8 @@ services:
       - key: PAPERS_TO_SCORE
         value: 8
       - key: CHUNKS_PER_PAPER
-        value: 6
+        value: 12
       - key: CHUNKS_TO_RERANK
-        value: 10
+        value: 12
       - key: EVIDENCE_SIZE
-        value: 8
+        value: 10

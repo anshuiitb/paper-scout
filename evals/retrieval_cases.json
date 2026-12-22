@@ -1,0 +1,302 @@
+[
+ {
+  "group": "retrieval",
+  "paper": "2310.11511",
+  "question": "How frequently does the critic align with GPT‑4‑based predictions across the majority of reflection token categories?",
+  "answer": "d15fe3bc438e501d"
+ },
+ {
+  "group": "retrieval",
+  "paper": "2310.11511",
+  "question": "What splitting approach is employed to evaluate the precision of reward predictions derived from GPT‑4‑generated feedback?",
+  "answer": "db41973d89039755"
+ },
+ {
+  "group": "retrieval",
+  "paper": "2310.11511",
+  "question": "Given that the API only returns short excerpts, which kind of text is retrieved to provide fuller information?",
+  "answer": "7878a2db796dd888"
+ },
+ {
+  "group": "retrieval",
+  "paper": "2310.11511",
+  "question": "When the system decides that retrieval is needed, what tokens are generated to judge passage relevance and the support of the subsequent response?",
+  "answer": "0ef336d2c6c1ff2f"
+ },
+ {
+  "group": "retrieval",
+  "paper": "2310.11511",
+  "question": "How does the baseline Llama2‑FT_7b model's performance compare to that of Self‑Rag in the experiments?",
+  "answer": "ba4833249f497b4c"
+ },
+ {
+  "group": "retrieval",
+  "paper": "2401.15884",
+  "question": "How does the system decide which knowledge retrieval action (Correct, Incorrect, Ambiguous) to trigger based on document relevance?",
+  "answer": "c177078ba61dd131"
+ },
+ {
+  "group": "retrieval",
+  "paper": "2401.15884",
+  "question": "What effect does a decline in retriever quality have on the output performance of Self‑RAG and Self‑CRAG?",
+  "answer": "28851991463dafbc"
+ },
+ {
+  "group": "retrieval",
+  "paper": "2401.15884",
+  "question": "What happens to generation accuracy when any individual action is omitted from the pipeline?",
+  "answer": "daa588979a89bc4c"
+ },
+ {
+  "group": "retrieval",
+  "paper": "2401.15884",
+  "question": "Why are large‑scale web searches incorporated into the RAG framework instead of relying solely on static corpora?",
+  "answer": "7d2acecaf959236d"
+ },
+ {
+  "group": "retrieval",
+  "paper": "2401.15884",
+  "question": "How is retrieval quality assessed without employing costly large language models?",
+  "answer": "274da8a60c2a34da"
+ },
+ {
+  "group": "retrieval",
+  "paper": "2403.14403",
+  "question": "In what way does Adaptive‑RAG retrieve missing factual details for a difficult query, and how does Adaptive Retrieval’s behavior lead to wrong answers in that case?",
+  "answer": "d024e0616adad116"
+ },
+ {
+  "group": "retrieval",
+  "paper": "2403.14403",
+  "question": "Which type of automatically generated annotations are employed to train the query‑complexity classifier?",
+  "answer": "c9b5593c385b88e2"
+ },
+ {
+  "group": "retrieval",
+  "paper": "2403.14403",
+  "question": "What misclassification trends does the confusion matrix show for the complexity categories, including the approximate rates for each error type?",
+  "answer": "aed635bd48376afd"
+ },
+ {
+  "group": "retrieval",
+  "paper": "2403.14403",
+  "question": "What shortcoming of the silver‑label data causes reduced generalization for queries that were incorrectly predicted?",
+  "answer": "d87c73558507040d"
+ },
+ {
+  "group": "retrieval",
+  "paper": "2403.14403",
+  "question": "What results are presented for each dataset when using FLAN‑T5‑XL (3 B) as the underlying language model?",
+  "answer": "ab904d3bcb92fa35"
+ },
+ {
+  "group": "retrieval",
+  "paper": "2404.16130",
+  "question": "What were the comprehensiveness win percentages for intermediate‑level Podcast summaries and low‑level News community summaries, and were they statistically significant?",
+  "answer": "f33aa31ea9028425"
+ },
+ {
+  "group": "retrieval",
+  "paper": "2404.16130",
+  "question": "How did changing the token chunk length from 2400 to 600 affect the number of entities GPT‑4 identified in the HotPotQA dataset?",
+  "answer": "544ec286b63d4518"
+ },
+ {
+  "group": "retrieval",
+  "paper": "2404.16130",
+  "question": "What procedure is used after initial chunk‑level entity extraction to have the language model retrieve additional entities it might have omitted?",
+  "answer": "3e74079d60bf75bc"
+ },
+ {
+  "group": "retrieval",
+  "paper": "2404.16130",
+  "question": "How does GraphRAG combine community summaries to produce a final answer using a map‑reduce style process?",
+  "answer": "b6e58f0ec134f461"
+ },
+ {
+  "group": "retrieval",
+  "paper": "2404.16130",
+  "question": "What overall effect do community summaries have on answer comprehensiveness and diversity compared to source texts, and are there any summary levels where this benefit does not appear?",
+  "answer": "d0395aa74ec73352"
+ },
+ {
+  "group": "retrieval",
+  "paper": "2401.18059",
+  "question": "What is the minimum improvement in F‑score that RAPTOR achieves over DPR and over BM25?",
+  "answer": "0848b3f77a214a19"
+ },
+ {
+  "group": "retrieval",
+  "paper": "2401.18059",
+  "question": "What is the average ratio of summary length to total child node length, and what compression percentage does this imply?",
+  "answer": "cb835d2829d4c775"
+ },
+ {
+  "group": "retrieval",
+  "paper": "2401.18059",
+  "question": "What absolute gain in accuracy does combining RAPTOR retrieval with GPT‑4 provide on the QuALITY question‑answering benchmark?",
+  "answer": "2342bdf8bb863c73"
+ },
+ {
+  "group": "retrieval",
+  "paper": "2401.18059",
+  "question": "How does altering the tree depth d and the number of nodes k selected per layer affect the detail and coverage of the retrieved information?",
+  "answer": "2b8d74e026b9109d"
+ },
+ {
+  "group": "retrieval",
+  "paper": "2401.18059",
+  "question": "What limitation arises from retrieving only the top‑k short contiguous passages in terms of providing sufficient context for answering a query?",
+  "answer": "d35b490cce82b14a"
+ },
+ {
+  "group": "hallucination",
+  "paper": "2311.05232",
+  "question": "What difficulty is reported regarding establishing the limits of what large language models know, and how does this affect aligning their innate abilities with human‑curated information?",
+  "answer": "fe1bc7187a503147"
+ },
+ {
+  "group": "hallucination",
+  "paper": "2311.05232",
+  "question": "How is a steering vector for reducing model sycophancy constructed, and what type of prompt pairs and activation processing are employed?",
+  "answer": "0bc33f449ed94c80"
+ },
+ {
+  "group": "hallucination",
+  "paper": "2311.05232",
+  "question": "In the REPLUG technique, what surrogate signal is used to supervise the training of the dense retrieval component?",
+  "answer": "035708e71dd3552e"
+ },
+ {
+  "group": "hallucination",
+  "paper": "2311.05232",
+  "question": "What benefit does generative representational instruction tuning provide for retrieval‑augmented generation, and how is this achieved with a single model?",
+  "answer": "d6d490b52fd4db79"
+ },
+ {
+  "group": "hallucination",
+  "paper": "2311.05232",
+  "question": "What two‑step procedure is described for steering model activations toward factuality during generation?",
+  "answer": "7c50c93ee6d10565"
+ },
+ {
+  "group": "hallucination",
+  "paper": "2401.01313",
+  "question": "Which approach employs Chain of Natural Language Inference to identify ungrounded content for hallucination detection?",
+  "answer": "145e20ee731d5072"
+ },
+ {
+  "group": "hallucination",
+  "paper": "2401.01313",
+  "question": "In what way was Llama‑2 refined to boost factuality without human labels, and which types of queries showed the greatest error decrease?",
+  "answer": "cd59ccd04db22999"
+ },
+ {
+  "group": "hallucination",
+  "paper": "2401.01313",
+  "question": "What results show the system’s success in both spotting and lowering hallucinations across text‑to‑text datasets?",
+  "answer": "bcd866713dfc60da"
+ },
+ {
+  "group": "hallucination",
+  "paper": "2401.01313",
+  "question": "What is the designation of the model‑independent utility that uses external knowledge evidence to assist users in verifying and correcting factual errors?",
+  "answer": "298cfc5d7408d804"
+ },
+ {
+  "group": "hallucination",
+  "paper": "2401.01313",
+  "question": "What makes assessing hallucination during model fine‑tuning particularly difficult?",
+  "answer": "49eba01ecd7eb46c"
+ },
+ {
+  "group": "hallucination",
+  "paper": "2401.11817",
+  "question": "What inconsistency does the study report when LLMs answer relational queries like “x$y” versus “y$x”?",
+  "answer": "38e2615d47c53ba8"
+ },
+ {
+  "group": "hallucination",
+  "paper": "2401.11817",
+  "question": "According to the implementation, when does the generation loop terminate during inference?",
+  "answer": "2a5755697fea7d74"
+ },
+ {
+  "group": "hallucination",
+  "paper": "2401.11817",
+  "question": "Which neural architecture is identified as the basis for most contemporary large language models in the work?",
+  "answer": "0a9470f6ee2cc6af"
+ },
+ {
+  "group": "hallucination",
+  "paper": "2401.11817",
+  "question": "What theoretical contradiction arises if an LLM could avoid hallucinations for any computable function?",
+  "answer": "2882cd1e6e5d9ba0"
+ },
+ {
+  "group": "hallucination",
+  "paper": "2401.11817",
+  "question": "What universal claim does the paper make about the presence of hallucinations across all states of LLMs in computably enumerable sets?",
+  "answer": "ff48812f92742b47"
+ },
+ {
+  "group": "hallucination",
+  "paper": "2402.10612",
+  "question": "What gain in performance does the new method report on the TruthfulQA benchmark, and what GPT‑Judge percentage does it achieve relative to the prior state‑of‑the‑art?",
+  "answer": "3c1f57911cd06816"
+ },
+ {
+  "group": "hallucination",
+  "paper": "2402.10612",
+  "question": "According to the study, how many question samples are enough to obtain acceptable accuracy while keeping computational cost minimal?",
+  "answer": "b17697f9f1eb5599"
+ },
+ {
+  "group": "hallucination",
+  "paper": "2402.10612",
+  "question": "Which component of Rowen creates semantically equivalent query variations and assesses the semantic disagreement of answers across different languages and models to gauge uncertainty?",
+  "answer": "029f5e4b5d381e9b"
+ },
+ {
+  "group": "hallucination",
+  "paper": "2402.10612",
+  "question": "What are the best‑performing threshold values for the Rowen‑CL and Rowen‑CM versions, and which Rowen hybrid approach maintains the most stable performance across a range of thresholds?",
+  "answer": "45003cf86063b439"
+ },
+ {
+  "group": "hallucination",
+  "paper": "2402.10612",
+  "question": "What specific issue causes Adaptive‑Retrieval to underperform on the TruthfulQA dataset, especially for items that do not contain explicit entities?",
+  "answer": "3888aed65d428827"
+ },
+ {
+  "group": "hallucination",
+  "paper": "2403.10131",
+  "question": "What hyperparameter is examined to control the proportion of training instances that include the correct reference document?",
+  "answer": "6ad766d1ae9db992"
+ },
+ {
+  "group": "hallucination",
+  "paper": "2403.10131",
+  "question": "How does the training data construction handle the fraction P of questions regarding inclusion of the true document and distractors?",
+  "answer": "1bbe41d05dda13ff"
+ },
+ {
+  "group": "hallucination",
+  "paper": "2403.10131",
+  "question": "What is the fixed composition of relevant versus irrelevant documents used during model training experiments?",
+  "answer": "a68cebc5f2d136c1"
+ },
+ {
+  "group": "hallucination",
+  "paper": "2403.10131",
+  "question": "What accuracy improvements does RAFT achieve on the Hotpot and HuggingFace benchmark sets?",
+  "answer": "12009b506e2b14af"
+ },
+ {
+  "group": "hallucination",
+  "paper": "2403.10131",
+  "question": "What drawback was identified when the model is fine‑tuned only with perfectly relevant documents?",
+  "answer": "e977a5bc3441219a"
+ }
+]

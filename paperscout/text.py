@@ -4,6 +4,8 @@ import math
 import re
 from collections import Counter
 
+from . import config
+
 STOPWORDS = set("""a about above after again against all also am an and any are as at be because been before being
 below between both but by can cause causes could decide decides did do does doing down during each etc explain find
 for from further give had has have having he help her here how i if in into is it its itself just latest list me more
@@ -121,7 +123,7 @@ def split_sentences(text: str) -> list[str]:
     return out + [current] if current else out
 
 
-def chunk_sections(sections: list[dict], size: int = 900) -> list[dict]:
+def chunk_sections(sections: list[dict], size: int = config.CHUNK_SIZE) -> list[dict]:
     """Pack each section's sentences into chunks, with one sentence of overlap."""
     chunks = []
     for section in sections:
@@ -140,13 +142,31 @@ def chunk_sections(sections: list[dict], size: int = 900) -> list[dict]:
 
 # ---------- Ranking ----------
 
+SUFFIXES = (("ies", "y"), ("sses", "ss"), ("ations", "ate"), ("ation", "ate"), ("ings", ""), ("ing", ""), ("ed", ""),
+            ("ly", ""), ("es", "e"), ("s", ""))
+
+
+def stem(word: str) -> str:
+    """Cut a word to its root, so "retrieving" matches "retrieved"."""
+    for suffix, ending in SUFFIXES:
+        if word.endswith(suffix) and len(word) - len(suffix) >= 4:
+            word = word[:-len(suffix)] + ending
+            break
+    return word.rstrip("e")
+
+
+def search_terms(text: str) -> list[str]:
+    """Stems, with "fine-tuned" also counted as "fine" and "tuned"."""
+    return [stem(part) for word in tokenize(text) for part in ([word, *word.split("-")] if "-" in word else [word])]
+
+
 def bm25(query: str, texts: list[str], k1: float = 1.4, b: float = 0.75) -> list[float]:
     """Keyword relevance of each text to the query."""
-    docs = [tokenize(t) for t in texts]
+    docs = [search_terms(t) for t in texts]
     average = sum(map(len, docs)) / (len(docs) or 1) or 1
     counts = [Counter(d) for d in docs]
     scores = [0.0] * len(docs)
-    for term in unique(keywords(query)):
+    for term in unique(search_terms(" ".join(keywords(query)))):
         n = sum(term in c for c in counts)
         idf = math.log(1 + (len(docs) - n + 0.5) / (n + 0.5))
         for i, count in enumerate(counts):
