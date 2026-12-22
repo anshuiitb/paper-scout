@@ -19,7 +19,7 @@ from langsmith import Client, evaluate
 from pydantic import BaseModel, Field
 
 from paperscout import config, llm, prompts
-from paperscout.checks import check_claims
+from paperscout.checks import check_claims, review_sentences
 from paperscout.nodes.rank import rank
 from paperscout.nodes.read import read
 from paperscout.nodes.retrieve import retrieve
@@ -70,7 +70,7 @@ def run_write(question: str, version: str) -> dict:
     start = time.perf_counter()
     result = llm.write_review(question, case["aspects"], case["evidence"], version)
     seconds = time.perf_counter() - start
-    claims = check_claims(result.review, case["evidence"])
+    claims = check_claims(review_sentences(result.review), case["evidence"])
     grade = llm.ask(config.JUDGE_MODEL, JUDGE, Grade, "judge", question=question, review=result.review,
                     excerpts=llm.format_excerpts(case["evidence"]), unanswered="; ".join(result.unanswered) or "none")
     return {"review": result.review, "unanswered": result.unanswered, "scores": {

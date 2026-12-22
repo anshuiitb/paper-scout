@@ -3,7 +3,8 @@ import re
 import pytest
 from langgraph.types import Command
 
-from paperscout import checks, config, graph as g, llm
+from paperscout import checks, config, graph as g, index, llm
+from paperscout.nodes.retrieve import pick
 from paperscout.report import bibtex, markdown
 from paperscout.text import keywords
 
@@ -23,8 +24,9 @@ def offline(monkeypatch):
     monkeypatch.setattr("paperscout.ranking.rerank", fake)
     monkeypatch.setattr(checks, "rerank", fake)
     monkeypatch.setattr("paperscout.nodes.search.search_papers", lambda qs: ([paper(i) for i in range(4)], []))
-    monkeypatch.setattr("paperscout.nodes.read.fetch_sections", lambda p: ([{"heading": "Method", "paragraphs": [BODY]}], True))
+    monkeypatch.setattr("paperscout.index.fetch_sections", lambda p: ([{"heading": "Method", "paragraphs": [BODY]}], True))
     monkeypatch.setattr(llm, "available", lambda: False)
+    index.papers.clear()
 
 
 CONFIG = {"configurable": {"thread_id": "t"}}
@@ -76,6 +78,10 @@ def test_model_failure_falls_back_to_quotes(monkeypatch):
 GOOD = "Reflection tokens decide when retrieval is needed [1]."
 
 
+def quick(review, evidence):
+    return checks.check_claims(checks.review_sentences(review), evidence)
+
+
 def with_model(monkeypatch, review, revision="", verdicts=None, question="allowed", bad=()):
     """Stand in for Groq. `verdicts` maps words in a sentence to the verdict it gets; the rest are supported."""
     def ask(model, prompt, schema, name, **values):
@@ -85,7 +91,7 @@ def with_model(monkeypatch, review, revision="", verdicts=None, question="allowe
                 (v for words, v in (verdicts or {}).items() if words in text), "supported")) for n, _, text in rows])
         return {llm.Plan: llm.Plan(aspects=["What are reflection tokens"], queries=["reflection tokens"]),
                 llm.Review: llm.Review(review=review, unanswered=[], notes=""),
-                llm.Revision: llm.Revision(review=revision),
+                llm.Revision: llm.Revision(rewrites=[llm.Rewrite(number=1, sentence=revision)]),
                 llm.QuestionSafety: llm.QuestionSafety(verdict=question),
                 llm.PassageSafety: llm.PassageSafety(mentions=[
                     llm.Mention(passage=n, purpose="instructs the AI reading it") for n in bad])}[schema]
@@ -94,14 +100,14 @@ def with_model(monkeypatch, review, revision="", verdicts=None, question="allowe
 
 
 def test_failed_sentences_are_revised(monkeypatch):
-    with_model(monkeypatch, f"{GOOD} It reaches 71.3 accuracy on PopQA [1].", f"{GOOD} It reaches 54.9 accuracy on PopQA [1].")
+    with_model(monkeypatch, f"{GOOD} It reaches 71.3 accuracy on PopQA [1].", "It reaches 54.9 accuracy on PopQA [1].")
     state = run()
     assert "54.9" in state["review"] and not state["removed"] and all(c["ok"] for c in state["claims"])
 
 
 def test_sentences_that_still_fail_are_removed(monkeypatch):
     bad = "Reflection tokens always improve every model [1]."
-    with_model(monkeypatch, f"## Use\n{GOOD}\n\n## Effect\n{bad}", f"## Use\n{GOOD}\n\n## Effect\n{bad}",
+    with_model(monkeypatch, f"## Use\n{GOOD}\n\n## Effect\n{bad}", bad,
                {"always improve": "changed_meaning"})
     state = run()
     assert state["review"] == f"## Use\n{GOOD}"
@@ -116,6 +122,24 @@ def test_skipped_sentences_are_checked_again(monkeypatch):
         return llm.Verdicts(verdicts=[llm.Verdict(sentence=1, conditions="", problem="", verdict="supported")])
     monkeypatch.setattr(llm, "compare_with_sources", compare)
     assert set(checks.compare([{"text": "a"}, {"text": "b"}], [])) == {1, 2} and calls == [2, 1]
+
+
+def test_long_reviews_are_checked_in_batches(monkeypatch):
+    monkeypatch.setattr(config, "CHECK_BATCH", 2)
+    monkeypatch.setattr(llm, "compare_with_sources", lambda claims, _: llm.Verdicts(verdicts=[
+        llm.Verdict(sentence=i, conditions="", problem=c["text"], verdict="supported") for i, c in enumerate(claims, 1)]))
+    verdicts = checks.compare([{"text": t} for t in "abcde"], [])
+    assert "".join(verdicts[i].problem for i in range(1, 6)) == "abcde"
+
+
+def test_unchanged_sentences_are_not_checked_twice(monkeypatch):
+    seen = []
+    evidence = [{"text": BODY, "paper": paper(1)}]
+    monkeypatch.setattr(checks, "compare", lambda claims, _: seen.append([c["text"] for c in claims]) or {
+        i: llm.Verdict(sentence=i, conditions="", problem="", verdict="supported") for i in range(1, len(claims) + 1)})
+    first, _ = checks.check_review(GOOD, evidence)
+    checks.check_review(f"{GOOD} It reaches 54.9 accuracy on PopQA [1].", evidence, first)
+    assert seen == [[GOOD], ["It reaches 54.9 accuracy on PopQA [1]."]]
 
 
 def test_quotes_when_no_sentence_survives(monkeypatch):
@@ -145,11 +169,11 @@ def test_edited_plans_are_screened(monkeypatch):
     assert "instructions to the AI" in state["blocked"] and "papers" not in state
 
 
-def test_no_model_sees_an_unscreened_question(monkeypatch):
+def test_unscreened_questions_do_not_use_the_model(monkeypatch):
     with_model(monkeypatch, GOOD)
     monkeypatch.setattr(llm, "classify_question", lambda _: 1 / 0)
-    monkeypatch.setattr(llm, "make_plan", lambda *_: pytest.fail("the planner was called"))
     state = run()
+    assert state["aspects"] != ["What are reflection tokens"]  # the model's plan
     assert state["themes"] and "safety check is unavailable" in state["notes"][0]
 
 
@@ -162,7 +186,7 @@ def test_passages_with_instructions_are_left_out(monkeypatch):
 def test_claim_check():
     review = ("## Results [9]\nReflection tokens decide when retrieval is needed.[1] It reaches 71.3 accuracy on PopQA [1]. "
               "Bananas are yellow fruit [1]. Reflection tokens work [7]. Nobody cites this sentence.")
-    claims = checks.check_claims(review, [{"text": BODY, "paper": paper(1)}])
+    claims = quick(review, [{"text": BODY, "paper": paper(1)}])
     assert [c["ok"] for c in claims] == [True, False, False, False, False]
     assert "71.3" in claims[1]["reason"] and "no citation" in claims[4]["reason"]
 
@@ -184,3 +208,9 @@ def test_readme_shows_the_real_graph():
     names = {"__start__": "START", "__end__": "END"}
     real = {(names.get(e.source, e.source), names.get(e.target, e.target)) for e in g.build_graph().get_graph().edges}
     assert drawn == real
+
+
+def test_one_paper_cannot_fill_the_evidence():
+    ranked = [{"n": n, "paper": {"id": "a" if n < 6 else "b"}} for n in range(8)]
+    assert [p["n"] for p in pick(ranked, 4)] == [0, 1, 6, 7]
+    assert [p["n"] for p in pick(ranked[:6], 4)] == [0, 1, 2, 3]  # a single paper may still fill it

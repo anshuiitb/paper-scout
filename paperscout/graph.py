@@ -16,7 +16,6 @@ from .nodes.retrieve import retrieve
 from .nodes.review_papers import review_papers
 from .nodes.review_plan import review_plan
 from .nodes.revise import revise
-from .nodes.screen import screen
 from .nodes.search import search
 from .nodes.widen import widen
 from .nodes.write import write
@@ -49,7 +48,7 @@ def after_check(state: State) -> str:
 
 def build_graph(checkpointer=None):
     graph = StateGraph(State)
-    for node in (guard, plan, review_plan, search, widen, rank, review_papers, read, retrieve, screen, write, check, revise):
+    for node in (guard, plan, review_plan, search, widen, rank, review_papers, read, retrieve, write, check, revise):
         graph.add_node(node.__name__, node)
 
     graph.add_edge(START, "guard")
@@ -61,8 +60,7 @@ def build_graph(checkpointer=None):
     graph.add_edge("rank", "review_papers")
     graph.add_edge("review_papers", "read")
     graph.add_edge("read", "retrieve")
-    graph.add_edge("retrieve", "screen")
-    graph.add_edge("screen", "write")
+    graph.add_edge("retrieve", "write")
     graph.add_conditional_edges("write", after_write, ["check", END])
     graph.add_conditional_edges("check", after_check, ["revise", END])
     graph.add_edge("revise", END)

@@ -3,6 +3,8 @@
 import logging
 import re
 
+from langsmith.utils import ContextThreadPoolExecutor
+
 from . import config, llm
 from .models import rerank
 from .text import keywords, order, similarity, split_sentences, squash, unique
@@ -38,16 +40,16 @@ def review_sentences(review: str) -> list[dict]:
     return [{"text": s, "ids": cited_ids(s)} for line in review.splitlines() for s in _sentences(line) if _is_claim(s)]
 
 
-def keep_passed(review: str, claims: list[dict]) -> str:
-    """The review without the sentences that failed, or headings left with nothing under them."""
-    passed = iter([c["ok"] for c in claims])
+def replace_sentences(review: str, new: list[str]) -> str:
+    """The review with each checked sentence swapped for the one in `new`. Empty ones go, and so do empty headings."""
+    new = iter(new)
     lines = []
     for line in review.splitlines():
         sentences = _sentences(line)
         if not sentences:
             lines.append(line)
             continue
-        kept = [s for s in sentences if not _is_claim(s) or next(passed)]
+        kept = [s for s in (next(new) if _is_claim(s) else s for s in sentences) if s]
         if any(map(_is_claim, kept)):
             bullet = BULLET.match(line)
             lines.append((bullet[0] if bullet else "") + " ".join(kept))
@@ -96,9 +98,8 @@ def turned_limit(sentence: str, source: str) -> float | None:
 
 # ---------- Checking ----------
 
-def check_claims(review: str, evidence: list[dict]) -> list[dict]:
+def check_claims(claims: list[dict], evidence: list[dict]) -> list[dict]:
     """The quick check: a sentence passes when a passage it cites is on topic and contains its figures and limits."""
-    claims = review_sentences(review)
     pairs, owners = [], []
     for i, claim in enumerate(claims):
         claim["ids"] = [n for n in claim["ids"] if 1 <= n <= len(evidence)]
@@ -134,8 +135,16 @@ PROBLEMS = {"changed_meaning": "It changes the source's meaning.", "missing_cont
 
 
 def compare(claims: list[dict], evidence: list[dict]) -> dict:
+    """Verdicts by sentence number. Small batches run side by side, since models skip sentences in long lists."""
+    starts = range(0, len(claims), config.CHECK_BATCH)
+    with ContextThreadPoolExecutor(max_workers=4) as pool:
+        batches = pool.map(lambda start: compare_batch(claims[start:start + config.CHECK_BATCH], evidence), starts)
+        return {start + n: verdict for start, batch in zip(starts, batches) for n, verdict in batch.items()}
+
+
+def compare_batch(claims: list[dict], evidence: list[dict]) -> dict:
     """Verdicts by sentence number. Models sometimes skip sentences in a long list, so those are asked about once more."""
-    verdicts = {v.sentence: v for v in llm.compare_with_sources(claims, evidence).verdicts}
+    verdicts = {v.sentence: v for v in llm.compare_with_sources(claims, evidence).verdicts if 1 <= v.sentence <= len(claims)}
     skipped = [i for i in range(1, len(claims) + 1) if i not in verdicts]
     if skipped:
         again = llm.compare_with_sources([claims[i - 1] for i in skipped], evidence).verdicts
@@ -143,19 +152,28 @@ def compare(claims: list[dict], evidence: list[dict]) -> dict:
     return verdicts
 
 
-def check_review(review: str, evidence: list[dict]) -> tuple[list[dict], bool]:
-    """The quick check, then a second model compares the meaning of what passed. Also returns whether that model answered."""
-    claims = check_claims(review, evidence)
-    passed = [c for c in claims if c["ok"]]
-    if not passed:
-        return claims, True
-    try:
-        verdicts = compare(passed, evidence)
-    except Exception:
-        log.exception("Comparing with the sources failed")
-        return claims, False
-    for i, claim in enumerate(passed, 1):
+def check_review(review: str, evidence: list[dict], known: list[dict] = ()) -> tuple[list[dict], bool]:
+    """Run the quick check and the comparison of meaning side by side. Also returns whether the comparison worked.
+
+    `known` holds sentences already checked in an earlier round. Unchanged ones keep their result.
+    """
+    earlier = {c["text"]: c for c in known}
+    claims = [earlier.get(c["text"]) or {**c, "ids": [n for n in c["ids"] if 1 <= n <= len(evidence)]}
+              for c in review_sentences(review)]
+    new = [c for c in claims if c["text"] not in earlier]
+    cited = [c for c in new if c["ids"]]
+    with ContextThreadPoolExecutor(max_workers=1) as pool:
+        comparing = pool.submit(compare, cited, evidence)
+        check_claims(new, evidence)
+        try:
+            verdicts = comparing.result()
+        except Exception:
+            log.exception("Comparing with the sources failed")
+            return claims, False
+    for i, claim in enumerate(cited, 1):
         verdict = verdicts.get(i)
+        if not claim["ok"]:
+            continue  # the quick check already found a problem
         if verdict is None:
             claim.update(ok=False, reason="The checker did not give a verdict on it.")
         elif verdict.verdict != "supported":

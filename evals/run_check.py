@@ -9,15 +9,25 @@ The prompt was tuned on the first set only, so the held out set shows how it doe
 
 import argparse
 import json
+import time
 
 from paperscout import checks, config, llm
 
+PAUSE = 62
+config.CACHE_SECONDS = 0  # repeats must ask again
 DATA = json.loads((config.ROOT / "evals" / "check_cases.json").read_text("utf-8"))
 
 
 def verdicts(model: str | None) -> list[dict]:
     """Check each set as one review, as the app does. None uses the quick check alone."""
-    return [v for name in ("first", "held out") for v in check_set(model, [c for c in DATA["cases"] if c["set"] == name])]
+    out = []
+    for name in ("first", "held out"):
+        cases = [c for c in DATA["cases"] if c["set"] == name]
+        for i in range(0, len(cases), config.CHECK_BATCH):  # one call each, spaced to fit Groq's free limits
+            if model and out:
+                time.sleep(PAUSE)
+            out += check_set(model, cases[i:i + config.CHECK_BATCH])
+    return out
 
 
 def check_set(model: str | None, cases: list[dict]) -> list[dict]:
@@ -25,8 +35,8 @@ def check_set(model: str | None, cases: list[dict]) -> list[dict]:
     evidence = [{"text": DATA["passages"][n], "heading": "Results", "paper": {"title": n, "year": "2024"}} for n in names]
     review = "\n\n".join(f"{c['sentence'][:-1]} [{names.index(c['passage']) + 1}]." for c in cases)
     if model is None:
-        return checks.check_claims(review, evidence)
-    config.CHECK_MODEL = model
+        return checks.check_claims(checks.review_sentences(review), evidence)
+    config.CHECK_MODEL, config.CHECK_BACKUP = model, ""  # measure this model alone
     claims, compared = checks.check_review(review, evidence)
     if not compared:
         raise SystemExit(f"{model} did not answer")

@@ -22,5 +22,6 @@ class State(TypedDict, total=False):
     unanswered: list[str]
     remarks: str
     claims: list[dict]
+    compared: bool  # whether the meaning check ran, and not only the quick one
     removed: list[dict]  # sentences taken out because their sources do not support them
     notes: Annotated[list[str], add]  # messages for the reader; each node's notes are appended

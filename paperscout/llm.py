@@ -6,13 +6,16 @@ import logging
 import secrets
 from typing import Literal
 
+from groq import BadRequestError
 from langchain_core.exceptions import OutputParserException
 from langchain_groq import ChatGroq
 from pydantic import BaseModel, Field
 
 from . import config, prompts
+from .cache import Cache
 
 log = logging.getLogger(__name__)
+answers = Cache(400)
 
 
 class Plan(BaseModel):
@@ -26,15 +29,20 @@ class Review(BaseModel):
     notes: str = Field(description="Conflicts or limits in the evidence, or empty")
 
 
+class Rewrite(BaseModel):
+    number: int = Field(description="The number of the sentence it replaces")
+    sentence: str = Field(description="The corrected sentence with its citations, or empty to remove it")
+
+
 class Revision(BaseModel):
-    review: str = Field(description="The whole corrected review in markdown")
+    rewrites: list[Rewrite]
 
 
 class Verdict(BaseModel):
     sentence: int = Field(description="The sentence's number")
-    conditions: str = Field(description="Who or what the passage studied for this result, and anything done to them first, "
-                                        "such as a treatment. Note which of these the sentence leaves out")
-    problem: str = Field(description="What is wrong and what the passage says instead, in one short sentence. Empty if supported")
+    conditions: str = Field(description="At most 12 words: who or what was studied, and anything done first, such as a "
+                                        "treatment, that the sentence leaves out")
+    problem: str = Field(description="At most 20 words: what is wrong and what the passage says instead. Empty if supported")
     verdict: Literal["supported", "changed_meaning", "missing_context", "not_stated"]
 
 
@@ -59,18 +67,31 @@ def available() -> bool:
     return bool(config.GROQ_API_KEY)
 
 
-def ask(model: str, prompt, schema: type[BaseModel], name: str, retries: int = 3, **values):
+def ask(model: str, prompt, schema: type[BaseModel], name: str, retries: int = 3, settings: dict | None = None, **values):
     """Fill the prompt, call Groq and return a `schema` object. `name` labels the call in LangSmith."""
-    llm = ChatGroq(model=model, api_key=config.GROQ_API_KEY, temperature=0.2, max_retries=retries, timeout=90)
-    # Strict mode makes Groq follow the schema. The retry covers the rare reply that still does not parse.
+    llm = ChatGroq(model=model, api_key=config.GROQ_API_KEY, temperature=0.2, max_retries=retries, timeout=90, **(settings or {}))
+    # Strict mode makes Groq follow the schema. The retry covers the rare reply that still does not.
     structured = llm.with_structured_output(schema, method="json_schema", strict=model.startswith("openai/gpt-oss"))
-    chain = prompt | structured.with_retry(retry_if_exception_type=(OutputParserException,), stop_after_attempt=2)
-    return chain.with_config(run_name=name).invoke(values)
+    chain = prompt | structured.with_retry(retry_if_exception_type=(OutputParserException, BadRequestError), stop_after_attempt=2)
+    # The same prompt gets the same answer for a few hours, which saves the free quota when a question is repeated.
+    return answers.get((model, schema.__name__, prompt.format(**values)), lambda: chain.with_config(run_name=name).invoke(values))
 
 
-def format_excerpts(evidence: list[dict]) -> str:
+def ask_first(models: list[str], prompt, schema: type[BaseModel], name: str, settings=lambda model: {}, **values):
+    """Ask the first model that is free. Only the last one waits for its limit to reset, so a busy model costs no time."""
+    models = [m for m in dict.fromkeys(models) if m]
+    for model in models[:-1]:
+        try:
+            return ask(model, prompt, schema, name, retries=0, settings=settings(model), **values)
+        except Exception as error:
+            log.warning("%s: %s is unavailable (%s), so the next model answers", name, model, type(error).__name__)
+    return ask(models[-1], prompt, schema, name, settings=settings(models[-1]), **values)
+
+
+def format_excerpts(evidence: list[dict], only: set[int] | None = None) -> str:
+    """Numbered passages. `only` leaves some out but keeps the numbers of the rest."""
     return "\n\n".join(f"[{i}] {e['paper']['title']} ({e['paper']['year']}), {e['heading']}\n{e['text']}"
-                       for i, e in enumerate(evidence, 1))
+                       for i, e in enumerate(evidence, 1) if only is None or i in only)
 
 
 TAG_KEY = secrets.token_bytes(32)
@@ -91,30 +112,33 @@ def write_review(question: str, aspects: list[str], evidence: list[dict], versio
                aspects="\n".join(f"- {a}" for a in aspects), excerpts=fenced(format_excerpts(evidence)))
 
 
-def revise_review(review: str, failed: list[dict], evidence: list[dict]) -> Revision:
-    return ask(config.WRITE_MODEL, prompts.revise_prompt(), Revision, "revise", review=review,
-               failed="\n".join(f"- {c['text']} ({c['reason']})" for c in failed), excerpts=fenced(format_excerpts(evidence)))
+def revise_sentences(failed: list[dict], evidence: list[dict]) -> Revision:
+    """Rewrite only the sentences that failed, using the excerpts they cite, or all of them if a citation is missing."""
+    cited = {n for c in failed for n in c["ids"]} if all(c["ids"] for c in failed) else None
+    listed = "\n".join(f"{i}. {c['text']} (Reason: {c['reason']})" for i, c in enumerate(failed, 1))
+    return ask_first([config.WRITE_MODEL, config.PLAN_MODEL], prompts.revise_prompt(), Revision, "revise", failed=listed,
+                     excerpts=fenced(format_excerpts(evidence, cited)))
 
 
-def compare_with_sources(claims: list[dict], evidence: list[dict], model: str | None = None) -> Verdicts:
+def compare_settings(model: str) -> dict:
+    """Groq counts max_tokens against the small limit on Qwen. The gpt-oss models need less thinking for this than usual."""
+    return {"reasoning_effort": "low"} if model.startswith("openai/gpt-oss") else {"max_tokens": 950}
+
+
+def compare_with_sources(claims: list[dict], evidence: list[dict]) -> Verdicts:
     """Judge whether each sentence keeps the meaning of the passages it cites."""
     sentences = "\n".join(f"{i}. {c['text']}" for i, c in enumerate(claims, 1))
-    return ask(model or config.CHECK_MODEL, prompts.check_prompt(), Verdicts, "compare", sentences=sentences,
-               excerpts=fenced(format_excerpts(evidence)))
-
-
-def screen(prompt, schema: type[BaseModel], name: str, text: str):
-    """Ask the safety model. Groq allows it few calls a minute, so a second model steps in at once when it is busy."""
-    try:
-        return ask(config.SAFETY_MODEL, prompt, schema, name, retries=0, text=fenced(text))
-    except Exception as error:
-        log.warning("%s is unavailable (%s), so %s screens instead", config.SAFETY_MODEL, type(error).__name__, config.PLAN_MODEL)
-        return ask(config.PLAN_MODEL, prompt, schema, name, retries=1, text=fenced(text))
+    cited = {n for c in claims for n in c["ids"]}
+    return ask_first([config.CHECK_MODEL, config.CHECK_BACKUP], prompts.check_prompt(), Verdicts, "compare",
+                     compare_settings, sentences=sentences, excerpts=fenced(format_excerpts(evidence, cited)))
 
 
 def classify_question(text: str) -> QuestionSafety:
-    return screen(prompts.question_safety_prompt(), QuestionSafety, "screen question", text)
+    return ask_first([config.SAFETY_MODEL, config.PLAN_MODEL], prompts.question_safety_prompt(), QuestionSafety,
+                     "screen question", text=fenced(text))
 
 
 def find_instructions(passages: list[dict]) -> PassageSafety:
-    return screen(prompts.passage_safety_prompt(), PassageSafety, "screen passages", format_excerpts(passages))
+    """Uses the planning model, because Groq's free plan does not let the safety model read this much at once."""
+    return ask(config.PLAN_MODEL, prompts.passage_safety_prompt(), PassageSafety, "screen passages",
+               text=fenced(format_excerpts(passages)))

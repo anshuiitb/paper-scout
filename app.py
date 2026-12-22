@@ -24,9 +24,9 @@ EXAMPLES = [
 ]
 # Shown while the node after the one that just finished is running.
 PROGRESS = {
-    "guard": "Checking the question", "plan": "Planning the search", "search": "Searching arXiv, OpenAlex and Europe PMC", "widen": "Widening the search",
+    "guard": "Checking the question", "plan": "Planning the search", "search": "Searching arXiv and Europe PMC", "widen": "Widening the search",
     "rank": "Scoring papers against your question", "read": "Reading the papers", "retrieve": "Finding relevant passages",
-    "screen": "Screening the passages", "write": "Writing the answer", "check": "Checking claims against their sources", 
+    "write": "Writing the answer", "check": "Checking claims against their sources", 
     "revise": "Fixing unsupported claims",
 }
 
