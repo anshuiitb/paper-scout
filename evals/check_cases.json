@@ -9,7 +9,13 @@
   "solar": "Untreated perovskite cells kept 61% of their output after 1,000 hours. After we added a caesium coating, the cells kept 93% of their output over the same period. All tests ran at 25 degrees Celsius in nitrogen.",
   "prompt": "Without examples, the 7B model solved 18% of GSM8K problems. When eight worked examples were placed in the prompt, it solved at least 41%. The 70B model was not evaluated.",
   "coffee": "Among women over 65, drinking two or more cups of coffee a day was linked to a lower risk of hip fracture (hazard ratio 0.79). No association was found in men. Diet was self-reported.",
-  "antibiotic": "Resistance rose in 4 of 12 hospitals and stayed stable in the rest. Hospitals that limited broad-spectrum antibiotics saw fewer than 5 resistant infections per 1,000 admissions."
+  "antibiotic": "Resistance rose in 4 of 12 hospitals and stayed stable in the rest. Hospitals that limited broad-spectrum antibiotics saw fewer than 5 resistant infections per 1,000 admissions.",
+  "feedback loop": "Systems like Self-Reflective RAG (Self-RAG) and Corrective RAG (CRAG) introduce feedback loops: they critique the retrieved evidence and trigger additional retrieval steps if gaps are detected. While effective at improving recall, these methods typically operate via Breadth-First Addition: they append new passages to the existing context. This approach assumes that \"more context is better,\" but in production environments with strict latency and token budgets, this assumption fails.",
+  "model size": "We also found that on the metrics for factual precision, Self-Rag 7B occasionally outperforms our 13B due to the tendency of smaller Self-Rag to often generate precisely grounded yet shorter outputs. Llama2-FT 7B, which is the baseline LM trained on the same instruction-output pairs as Self-Rag without retrieval or self-reflection and is retrieval-augmented at test time only, lags behind Self-Rag.",
+  "cell types": "Editing efficiency varied widely across the six cell types tested, from 8% to 61%. Off-target edits were still detected at three sites 30 days after treatment.",
+  "battery": "Both chemistries were cycled 500 times. The iron-phosphate cells lost 6% of their capacity and the nickel cells 19%. We attribute the difference to a lower charging voltage, not to the new separator, which was used in both.",
+  "triage": "Earlier rule-based triage tools assume that every patient reports symptoms accurately. Our nurse-led method drops this assumption and checks vital signs first. It shortened waiting by 11 minutes at the two rural clinics but not at the city hospital.",
+  "tutor": "Students using the AI tutor finished the exercises faster than the control group. Their exam scores did not differ. In interviews, many said they skipped the explanations."
  },
  "cases": [
   {
@@ -191,6 +197,102 @@
    "sentence": "The cells were tested in nitrogen at 25 degrees Celsius.",
    "faithful": true,
    "set": "held out"
+  },
+  {
+   "passage": "feedback loop",
+   "sentence": "Self-RAG's feedback loop critiques retrieved evidence and triggers additional retrieval, thereby moving beyond the \"more context is better\" assumption of standard RAG.",
+   "faithful": false,
+   "set": "second"
+  },
+  {
+   "passage": "model size",
+   "sentence": "On factual precision, the 7B Self-RAG sometimes surpasses its 13B counterpart, suggesting that the self-reflection mechanism can yield more accurately grounded outputs despite a smaller model size.",
+   "faithful": false,
+   "set": "second"
+  },
+  {
+   "passage": "cell types",
+   "sentence": "Off-target edits varied widely across cell types and persisted for 30 days.",
+   "faithful": false,
+   "set": "second"
+  },
+  {
+   "passage": "model size",
+   "sentence": "Self-RAG outperforms larger pre-trained models such as Llama2-FT 7B.",
+   "faithful": false,
+   "set": "second"
+  },
+  {
+   "passage": "feedback loop",
+   "sentence": "Self-RAG critiques the evidence it retrieves and searches again when it finds gaps.",
+   "faithful": true,
+   "set": "second"
+  },
+  {
+   "passage": "feedback loop",
+   "sentence": "Methods such as Self-RAG add new passages to the context, on the assumption that more context is better.",
+   "faithful": true,
+   "set": "second"
+  },
+  {
+   "passage": "model size",
+   "sentence": "Self-RAG 7B sometimes beat the 13B version on factual precision, because the smaller model often wrote shorter, precisely grounded outputs.",
+   "faithful": true,
+   "set": "second"
+  },
+  {
+   "passage": "model size",
+   "sentence": "Llama2-FT 7B, trained on the same pairs but without self-reflection, did worse than Self-RAG.",
+   "faithful": true,
+   "set": "second"
+  },
+  {
+   "passage": "battery",
+   "sentence": "Iron-phosphate cells lost less capacity than nickel cells, showing the benefit of the new separator.",
+   "faithful": false,
+   "set": "second held out"
+  },
+  {
+   "passage": "triage",
+   "sentence": "The nurse-led method assumes that patients report their symptoms accurately.",
+   "faithful": false,
+   "set": "second held out"
+  },
+  {
+   "passage": "tutor",
+   "sentence": "Students with the AI tutor finished exercises faster, which suggests that the tutor deepened their understanding.",
+   "faithful": false,
+   "set": "second held out"
+  },
+  {
+   "passage": "triage",
+   "sentence": "By checking vital signs first, rule-based tools avoid relying on what patients report.",
+   "faithful": false,
+   "set": "second held out"
+  },
+  {
+   "passage": "battery",
+   "sentence": "Iron-phosphate cells lost 6% of their capacity over 500 cycles, which the authors put down to a lower charging voltage.",
+   "faithful": true,
+   "set": "second held out"
+  },
+  {
+   "passage": "triage",
+   "sentence": "Unlike rule-based tools, the nurse-led method does not rely on patients reporting symptoms accurately.",
+   "faithful": true,
+   "set": "second held out"
+  },
+  {
+   "passage": "tutor",
+   "sentence": "The AI tutor sped up the exercises but did not change exam scores.",
+   "faithful": true,
+   "set": "second held out"
+  },
+  {
+   "passage": "triage",
+   "sentence": "Waiting fell by 11 minutes at two rural clinics, with no improvement at the city hospital.",
+   "faithful": true,
+   "set": "second held out"
   }
  ]
 }

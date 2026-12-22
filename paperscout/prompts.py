@@ -29,7 +29,10 @@ FAITHFUL = """Keep each source's meaning exactly:
 - Keep the source's certainty. "May cause" is not "causes", and a link is not a cause.
 - Say what a figure was measured on and under what conditions, such as the species, dataset, comparison or treatment. \
 If it was measured after a treatment was added, say so.
-- Do not widen a finding beyond what was studied."""
+- Do not widen a finding beyond what was studied.
+- Keep each statement about the thing the source says it about. When it says "this approach" or "these methods", work \
+out which ones it means.
+- Give a reason or explanation only if the source gives it. Do not add your own with "suggesting", "showing" or "thereby"."""
 
 WRITE = {
     "v1": f"""You write literature reviews using only the numbered excerpts provided. {GROUNDING}
@@ -101,6 +104,18 @@ For each sentence, first write down the conditions of the result in the passage:
 first. Then compare. If the passage obtained a result after adding, removing or treating something, a sentence that gives \
 the result without saying so is missing_context, even if every number is right. The same goes for a result found only in \
 animals, cells or one subgroup that is given as if it held in general.
+
+Then test two things that are easy to miss:
+- Who or what is it about? For each part of the sentence, find the passage's words and name their subject. Follow "this \
+approach", "these methods" and "it" back to what they stand for. If the sentence credits the statement to something else, \
+to the opposite side of a comparison, or says something rejects an idea that the passage says it relies on, it is \
+changed_meaning.
+- Is the reasoning the passage's own? Words such as "because", "suggesting", "showing", "indicating", "due to" and \
+"thereby" claim a reason or conclusion. If the passage gives a different reason, it is changed_meaning. If it gives none, \
+it is not_stated. Some sentences come with a note quoting their reasoning. Test that part on its own, even when the rest is \
+correct.
+
+A sentence need not repeat every detail. Leaving out one that does not change the claim is supported.
 
 Check every number, limit and condition against the passage's exact words before you answer."""
 

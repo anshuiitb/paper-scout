@@ -2,9 +2,11 @@
 
     python -m evals.run_check                              # the model the app uses
     python -m evals.run_check openai/gpt-oss-20b --repeat 3
+    python -m evals.run_check --sets second "second held out"
 
 Half the sentences distort their passage and should fail. The other half are faithful and should pass.
-The prompt was tuned on the first set only, so the held out set shows how it does on new text.
+The prompt was tuned on the "first" and "second" sets only, so the held out sets show how it does on new text.
+The second sets hold two mistakes seen on the live site: a statement moved to another subject, and an invented reason.
 """
 
 import argparse
@@ -18,10 +20,10 @@ config.CACHE_SECONDS = 0  # repeats must ask again
 DATA = json.loads((config.ROOT / "evals" / "check_cases.json").read_text("utf-8"))
 
 
-def verdicts(model: str | None) -> list[dict]:
+def verdicts(model: str | None, sets: list[str]) -> list[dict]:
     """Check each set as one review, as the app does. None uses the quick check alone."""
     out = []
-    for name in ("first", "held out"):
+    for name in sets:
         cases = [c for c in DATA["cases"] if c["set"] == name]
         for i in range(0, len(cases), config.CHECK_BATCH):  # one call each, spaced to fit Groq's free limits
             if model and out:
@@ -47,13 +49,16 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Measure the source check")
     parser.add_argument("models", nargs="*", default=[config.CHECK_MODEL])
     parser.add_argument("--repeat", type=int, default=1)
+    names = list(dict.fromkeys(c["set"] for c in DATA["cases"]))
+    parser.add_argument("--sets", nargs="+", choices=names, default=names)
     args = parser.parse_args()
+    cases = [c for name in args.sets for c in DATA["cases"] if c["set"] == name]
     if not llm.available():
         parser.error("Set GROQ_API_KEY in .env first.")
     for model in [None, *args.models]:
         for _ in range(args.repeat if model else 1):
-            rows = list(zip(DATA["cases"], verdicts(model), strict=True))
-            for name in ("first", "held out"):
+            rows = list(zip(cases, verdicts(model, args.sets), strict=True))
+            for name in args.sets:
                 caught = [not v["ok"] for c, v in rows if c["set"] == name and not c["faithful"]]
                 kept = [v["ok"] for c, v in rows if c["set"] == name and c["faithful"]]
                 print(f"{model or 'quick check only'}, {name} set: caught {sum(caught)} of {len(caught)} distortions, "
