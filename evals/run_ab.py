@@ -83,14 +83,17 @@ def run_plan(question: str, version: str) -> dict:
     start = time.perf_counter()
     plan = llm.make_plan(question, version)
     seconds = time.perf_counter() - start
-    papers, _ = search_papers(plan.queries)
+    papers, failed = search_papers(plan.queries)
+    if "arXiv" in failed:  # its limit resets every five minutes, and scoring without it would be unfair
+        time.sleep(300)
+        papers, failed = search_papers(plan.queries)
     # Judge every plan against the original question, so a plan cannot win by asking easier ones.
     best = rank({"question": question, "aspects": [], "papers": papers})["papers"] if papers else []
     scores = [p["score"] for p in best[:5]]
     return {**plan.model_dump(), "scores": {
         "top5_relevance": statistics.mean(scores) if scores else -12.0,
         "relevant_papers": sum(p["score"] > config.RELEVANT for p in best),
-        "papers_found": len(papers), "seconds": seconds}}
+        "papers_found": len(papers), "sources_missing": len(failed), "seconds": seconds}}
 
 
 KINDS = {"write": (run_write, prompts.WRITE), "plan": (run_plan, prompts.PLAN)}
