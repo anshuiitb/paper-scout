@@ -1,0 +1,8 @@
+[
+  "How does Self-RAG decide when to retrieve, and how does it compare to standard RAG?",
+  "What causes hallucination in large language models, and how can it be detected?",
+  "How accurate is CRISPR base editing, and what causes off-target effects?",
+  "How does LoRA reduce the cost of fine-tuning, and how much accuracy does it lose?",
+  "What are the main bottlenecks in graph neural networks, and how is oversmoothing reduced?",
+  "Does chain-of-thought prompting improve reasoning in small language models?"
+]
