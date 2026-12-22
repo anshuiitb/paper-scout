@@ -21,14 +21,15 @@ answers = Cache(400)
 
 class NamedPaper(BaseModel):
     name: str = Field(description="The method, model or dataset exactly as the question writes it")
-    title: str = Field(description="Exact title of the paper that introduced it, or empty if you are not sure")
+    title: str = Field(description="Exact title of the paper that introduced it, as you remember it. Give your best "
+                                   "guess, because a wrong title is simply not found. Do not repeat the name alone")
 
 
 class Plan(BaseModel):
     aspects: list[str] = Field(description="Self-contained questions that cover what was asked")
     queries: list[str] = Field(description="Keyword search queries")
-    named: list[NamedPaper] = Field(description="Specific methods, models, datasets or papers named in the question. "
-                                                "Not fields or general techniques. Usually empty")
+    named: list[NamedPaper] = Field(description="Every specific method, model, dataset or paper the question names, with the "
+                                                "title of its paper. Empty only if the question names none")
 
 
 class Review(BaseModel):
