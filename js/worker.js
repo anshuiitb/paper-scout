@@ -6,7 +6,8 @@ import {
 // The models ship with the site, so a visitor needs no third-party model host.
 env.allowRemoteModels = false;
 env.allowLocalModels = true;
-env.localModelPath = new URL('../models/', import.meta.url).href;
+// A path, not a full URL: the library's file check ignores local models given as URLs.
+env.localModelPath = new URL('../models/', import.meta.url).pathname;
 
 const EMBEDDER = 'Xenova/all-MiniLM-L6-v2';
 const RERANKER = 'Xenova/ms-marco-MiniLM-L-6-v2';
