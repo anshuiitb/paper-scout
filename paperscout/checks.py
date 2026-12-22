@@ -1,10 +1,13 @@
 """Checks a written review against its sources, and builds the quoted review used without a language model."""
 
+import logging
 import re
 
-from . import config
+from . import config, llm
 from .models import rerank
 from .text import keywords, order, similarity, split_sentences, squash, unique
+
+log = logging.getLogger(__name__)
 
 CITATION = re.compile(r"\[(\d+(?:\s*,\s*\d+)*)\]")
 CITATION_AFTER_STOP = re.compile(r"([.!?])\s*((?:\[\d[\d,\s]*\]\s*)+)")
@@ -14,26 +17,87 @@ def cited_ids(text: str) -> list[int]:
     return unique(int(n) for group in CITATION.findall(text) for n in group.split(","))
 
 
+BULLET = re.compile(r"^\s*(?:[-*]|\d+\.)\s+")
+
+
+def _sentences(line: str) -> list[str]:
+    """Sentences in one line of the review. Headings and blank lines have none."""
+    line = BULLET.sub("", line)
+    if not line.strip() or line.lstrip().startswith("#"):
+        return []
+    # "Claim. [1]" means the same as "Claim [1]."
+    return split_sentences(CITATION_AFTER_STOP.sub(r" \2\1 ", line))
+
+
+def _is_claim(sentence: str) -> bool:
+    return bool(keywords(CITATION.sub("", sentence)))
+
+
 def review_sentences(review: str) -> list[dict]:
-    """Sentences of the review with the excerpts each one cites. Headings are skipped."""
-    out = []
+    """Sentences of the review with the excerpts each one cites."""
+    return [{"text": s, "ids": cited_ids(s)} for line in review.splitlines() for s in _sentences(line) if _is_claim(s)]
+
+
+def keep_passed(review: str, claims: list[dict]) -> str:
+    """The review without the sentences that failed, or headings left with nothing under them."""
+    passed = iter([c["ok"] for c in claims])
+    lines = []
     for line in review.splitlines():
-        line = re.sub(r"^\s*(?:[-*]|\d+\.)\s+", "", line)
-        if not line.strip() or line.lstrip().startswith("#"):
+        sentences = _sentences(line)
+        if not sentences:
+            lines.append(line)
             continue
-        # "Claim. [1]" means the same as "Claim [1]."
-        line = CITATION_AFTER_STOP.sub(r" \2\1 ", line)
-        out += [{"text": s, "ids": cited_ids(s)} for s in split_sentences(line) if keywords(CITATION.sub("", s))]
-    return out
+        kept = [s for s in sentences if not _is_claim(s) or next(passed)]
+        if any(map(_is_claim, kept)):
+            bullet = BULLET.match(line)
+            lines.append((bullet[0] if bullet else "") + " ".join(kept))
+    out, has_text = [], False
+    for line in reversed(lines):
+        heading = line.lstrip().startswith("#")
+        if not heading or has_text:
+            out.append(line)
+        has_text = not heading and (has_text or bool(line.strip()))
+    return re.sub(r"\n{3,}", "\n\n", "\n".join(reversed(out))).strip()
+
+
+# ---------- Figures ----------
+
+WORDS = {w: str(n) for n, w in enumerate("zero one two three four five six seven eight nine ten eleven twelve".split())}
+NUMBER_WORD = re.compile(rf"\b(?:{'|'.join(WORDS)})\b", re.I)
+LOWER = r"at least|no less than|not less than|no fewer than|not fewer than|a minimum of|more than|greater than|over|above|exceeding"
+UPPER = r"at most|up to|no more than|not more than|a maximum of|fewer than|less than|under|below"
+# "no less than" is listed before "less than", so the longer phrase wins.
+LIMIT = re.compile(rf"\b(?:(?P<lower>{LOWER})|(?P<upper>{UPPER}))\s+(?:about |around |approximately )?(\d+(?:\.\d+)?)", re.I)
+
+
+def _digits(text: str) -> str:
+    """Without citations or thousands separators, and with small number words as digits."""
+    text = re.sub(r"(?<=\d),(?=\d{3})", "", CITATION.sub("", text))
+    return NUMBER_WORD.sub(lambda m: WORDS[m[0].lower()], text)
 
 
 def numbers(text: str) -> set[float]:
-    text = re.sub(r"(?<=\d),(?=\d{3})", "", CITATION.sub("", text))
     return {float(n) for n in re.findall(r"\d+(?:\.\d+)?", text)}
 
 
+def limits(text: str) -> dict[float, set[str]]:
+    """Which way each limit points: {3.0: {"lower"}} for "no less than 3"."""
+    out = {}
+    for m in LIMIT.finditer(_digits(text)):
+        out.setdefault(float(m[3]), set()).add("lower" if m["lower"] else "upper")
+    return out
+
+
+def turned_limit(sentence: str, source: str) -> float | None:
+    """A number that is a maximum in the sentence but only a minimum in the source, or the other way round."""
+    theirs = limits(source)
+    return next((n for n, ways in limits(sentence).items() if n in theirs and not ways & theirs[n]), None)
+
+
+# ---------- Checking ----------
+
 def check_claims(review: str, evidence: list[dict]) -> list[dict]:
-    """A sentence passes when an excerpt it cites matches it and contains every number it states."""
+    """The quick check: a sentence passes when a passage it cites is on topic and contains its figures and limits."""
     claims = review_sentences(review)
     pairs, owners = [], []
     for i, claim in enumerate(claims):
@@ -48,18 +112,55 @@ def check_claims(review: str, evidence: list[dict]) -> list[dict]:
 
     for claim, score in zip(claims, best):
         cited = " ".join(f"{evidence[n - 1]['paper']['title']} {evidence[n - 1]['text']}" for n in claim["ids"])
-        missing = sorted(numbers(claim["text"]) - numbers(cited))
+        stated = re.sub(r"(?<=\d),(?=\d{3})", "", CITATION.sub("", claim["text"]))
+        missing = sorted(numbers(stated) - numbers(_digits(cited)))
         if not claim["ids"]:
             claim["reason"] = ("It cites a passage that does not exist." if cited_ids(claim["text"])
                                else "It has no citation.")
         elif missing:
             claim["reason"] = f"{', '.join(f'{n:g}' for n in missing)} does not appear in the cited passage."
+        elif (turned := turned_limit(claim["text"], cited)) is not None:
+            claim["reason"] = f"It turns the limit of {turned:g} around: the source gives a minimum where this gives a maximum, or the reverse."
         elif score < config.SUPPORTED:
             claim["reason"] = "The cited passage does not clearly say this."
         else:
             claim["reason"] = ""
         claim["ok"] = not claim["reason"]
     return claims
+
+
+PROBLEMS = {"changed_meaning": "It changes the source's meaning.", "missing_context": "It leaves out important context.",
+            "not_stated": "The cited passage does not say this."}
+
+
+def compare(claims: list[dict], evidence: list[dict]) -> dict:
+    """Verdicts by sentence number. Models sometimes skip sentences in a long list, so those are asked about once more."""
+    verdicts = {v.sentence: v for v in llm.compare_with_sources(claims, evidence).verdicts}
+    skipped = [i for i in range(1, len(claims) + 1) if i not in verdicts]
+    if skipped:
+        again = llm.compare_with_sources([claims[i - 1] for i in skipped], evidence).verdicts
+        verdicts |= {skipped[v.sentence - 1]: v for v in again if 1 <= v.sentence <= len(skipped)}
+    return verdicts
+
+
+def check_review(review: str, evidence: list[dict]) -> tuple[list[dict], bool]:
+    """The quick check, then a second model compares the meaning of what passed. Also returns whether that model answered."""
+    claims = check_claims(review, evidence)
+    passed = [c for c in claims if c["ok"]]
+    if not passed:
+        return claims, True
+    try:
+        verdicts = compare(passed, evidence)
+    except Exception:
+        log.exception("Comparing with the sources failed")
+        return claims, False
+    for i, claim in enumerate(passed, 1):
+        verdict = verdicts.get(i)
+        if verdict is None:
+            claim.update(ok=False, reason="The checker did not give a verdict on it.")
+        elif verdict.verdict != "supported":
+            claim.update(ok=False, reason=f"{PROBLEMS[verdict.verdict]} {squash(verdict.problem)}".strip())
+    return claims, True
 
 
 def quote_review(aspects: list[str], evidence: list[dict], per_aspect: int = 4) -> tuple[list[dict], list[str]]:

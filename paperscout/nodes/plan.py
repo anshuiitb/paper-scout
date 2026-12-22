@@ -1,4 +1,4 @@
-"""Step 1: split the question into parts and write search queries."""
+"""Step 2: split the question into parts and write search queries."""
 
 import logging
 
@@ -10,7 +10,7 @@ log = logging.getLogger(__name__)
 
 
 def plan(state: State) -> State:
-    if llm.available():
+    if llm.available() and not state.get("quotes_only"):
         try:
             result = llm.make_plan(state["question"])
             aspects = [a.strip() for a in result.aspects if a.strip()][:4]

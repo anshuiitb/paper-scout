@@ -1,4 +1,4 @@
-"""Step 4: put the papers that best match the question first."""
+"""Step 5: put the papers that best match the question first."""
 
 from .. import config
 from ..ranking import best_scores, targets_for

@@ -1,4 +1,4 @@
-"""Step 7: keep only the passages that help answer the question.
+"""Step 8: keep only the passages that help answer the question.
 
 Three stages, each slower but more accurate than the last: keywords, embeddings, cross-encoder.
 """

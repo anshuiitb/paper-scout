@@ -2,9 +2,7 @@
 
 import logging
 import re
-import time
 import uuid
-from collections import deque
 
 import streamlit as st
 from langgraph.types import Command
@@ -12,6 +10,8 @@ from langgraph.types import Command
 from paperscout import config, llm
 from paperscout.checks import CITATION
 from paperscout.graph import build_graph
+from paperscout.guardrails import clean_question
+from paperscout.limits import Limits
 from paperscout.report import authors, bibtex, markdown
 from paperscout.text import squash
 
@@ -24,9 +24,10 @@ EXAMPLES = [
 ]
 # Shown while the node after the one that just finished is running.
 PROGRESS = {
-    "plan": "Planning the search", "search": "Searching arXiv, OpenAlex and Europe PMC", "widen": "Widening the search",
+    "guard": "Checking the question", "plan": "Planning the search", "search": "Searching arXiv, OpenAlex and Europe PMC", "widen": "Widening the search",
     "rank": "Scoring papers against your question", "read": "Reading the papers", "retrieve": "Finding relevant passages",
-    "write": "Writing the answer", "check": "Checking claims against their sources", "revise": "Fixing unsupported claims",
+    "screen": "Screening the passages", "write": "Writing the answer", "check": "Checking claims against their sources", 
+    "revise": "Fixing unsupported claims",
 }
 
 st.set_page_config("PaperScout", "icon.svg", layout="centered")
@@ -35,11 +36,16 @@ state = st.session_state
 
 @st.cache_resource
 def shared():
-    """One graph for every visitor, and the start times of recent runs."""
-    return build_graph(), deque()
+    """One graph and one set of limits for every visitor."""
+    return build_graph(), Limits()
 
 
-graph, recent_runs = shared()
+graph, limits = shared()
+
+
+def visitor() -> str:
+    """The visitor's address. Cloudflare, which sits in front of Render, sets this header, so it cannot be faked there."""
+    return str(st.context.headers.get("Cf-Connecting-Ip") or st.context.ip_address or "local")
 
 
 def plain(text: str) -> str:
@@ -70,16 +76,21 @@ def describe(node: str, update: dict) -> str | None:
         case "retrieve":
             return f"Kept {len(update['evidence'])} passages"
         case "check":
-            return f"{sum(c['ok'] for c in update['claims'])} of {len(update['claims'])} sentences supported"
-        case "revise" if "claims" in update:
-            return f"After fixes, {sum(c['ok'] for c in update['claims'])} of {len(update['claims'])} supported"
+            return f"{sum(c['ok'] for c in update['claims'])} of {len(update['claims'])} sentences passed the check"
+        case "revise":
+            return f"After fixes, kept {len(update['claims'])} sentences and left out {len(update['removed'])}"
 
 
 def advance(value, first: str) -> None:
     """Run the graph until it pauses or finishes, showing progress."""
     thread = {"configurable": {"thread_id": state.thread}, "run_name": "paperscout", "tags": ["app"]}
     state.pop("pause", None)
-    with st.status(PROGRESS[first], expanded=True) as status:
+    with st.status("Waiting for a free place", expanded=True) as status:
+        if not limits.slots.acquire(timeout=120):
+            graph.checkpointer.delete_thread(state.thread)
+            state.failed = True
+            st.rerun()
+        status.update(label=PROGRESS[first])
         try:
             for kind, data in graph.stream(value, thread, stream_mode=["tasks", "updates"]):
                 if kind == "tasks" and "input" in data and data["name"] in PROGRESS:
@@ -98,20 +109,18 @@ def advance(value, first: str) -> None:
             log.exception("Run failed")
             graph.checkpointer.delete_thread(state.thread)
             state.failed = True
+        finally:
+            limits.slots.release()
     st.rerun()
 
 
 def start(question: str, autopilot: bool) -> None:
-    now = time.time()
-    while recent_runs and recent_runs[0] < now - 3600:
-        recent_runs.popleft()
-    if len(recent_runs) >= config.MAX_RUNS_PER_HOUR:
-        minutes = int((recent_runs[0] + 3600 - now) // 60) + 1
-        st.error(f"PaperScout has reached its hourly limit. Try again in {minutes} minutes.")
+    if minutes := limits.start(visitor()):
+        st.error(f"The hourly limit has been reached. Try again in {minutes} minutes.")
         return
-    recent_runs.append(now)
     state.question, state.thread = question, uuid.uuid4().hex
-    advance({"question": question, "autopilot": autopilot}, "plan")
+    limits.forget_old(state.thread, graph.checkpointer.delete_thread)
+    advance({"question": question, "autopilot": autopilot}, "guard")
 
 
 def reset() -> None:
@@ -131,8 +140,8 @@ def ask_page() -> None:
         autopilot = st.checkbox("Skip the approval steps")
         submitted = st.form_submit_button("Find papers", type="primary")
     if submitted:
-        if squash(question):
-            start(squash(question), autopilot)
+        if question := clean_question(question):
+            start(question, autopilot)
         else:
             st.error("Enter a question first.")
     st.caption("Try one of these")
@@ -177,6 +186,9 @@ def papers_page(pause: dict) -> None:
 
 
 def result_page(result: dict) -> None:
+    if result.get("blocked"):
+        st.warning(result["blocked"])
+        return
     for note in result.get("notes") or []:
         st.info(note)
     if not result["papers"]:
@@ -184,12 +196,12 @@ def result_page(result: dict) -> None:
         return
 
     claims = result.get("claims") or []
-    failed = [c for c in claims if not c["ok"]]
+    removed = result.get("removed") or []
     with st.container(border=True):
         if result.get("review"):
             st.markdown(linked(result["review"]))
         for theme in result.get("themes") or []:
-            st.subheader(theme["aspect"], anchor=False)
+            st.subheader(plain(theme["aspect"]), anchor=False)
             for quote in theme["quotes"]:
                 paper = result["evidence"][quote["id"] - 1]["paper"]
                 st.markdown(f"> {plain(quote['text'])} [\\[{quote['id']}\\]](#passage-{quote['id']})  \n"
@@ -200,14 +212,14 @@ def result_page(result: dict) -> None:
             st.caption(plain(result["remarks"]))
 
     if claims:
-        st.write(f"{len(claims) - len(failed)} of {len(claims)} sentences match the passages they cite. "
-                 "This is an automatic check, so read the source before relying on a claim.")
-        if failed:
-            with st.expander(f"{len(failed)} to double-check", expanded=True):
-                for claim in failed:
-                    st.markdown(f"- {linked(claim['text'])}  \n  :red[{plain(claim['reason'])}]")
+        st.write("Every sentence above passed the source check. The check is automatic and can miss things, so read "
+                 "the source before relying on a claim.")
     else:
         st.write("These are direct quotes from the papers.")
+    if removed:
+        with st.expander(f"Left out: {len(removed)} sentence{'s' * (len(removed) > 1)} that failed the source check"):
+            for claim in removed:
+                st.markdown(f"- {linked(claim['text'])}  \n  :red[{plain(claim['reason'])}]")
 
     references = bibtex(result["papers"])
     left, middle, right = st.columns(3)
@@ -246,7 +258,7 @@ else:
         st.button("Start over", on_click=reset)
     elif "result" in state:
         result_page(state.result)
-        if not state.result["papers"]:
+        if not state.result.get("papers") or state.result.get("blocked"):
             st.button("New question", on_click=reset)
     elif "pause" in state:
         {"plan": plan_page, "papers": papers_page}[state.pause["step"]](state.pause)

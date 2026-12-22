@@ -1,4 +1,4 @@
-"""Step 3b: add shorter queries when the first search found too little. Runs at most once."""
+"""Step 4b: add shorter queries when the first search found too little. Runs at most once."""
 
 from ..state import State
 from ..text import broaden

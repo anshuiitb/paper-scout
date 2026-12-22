@@ -10,9 +10,12 @@ It runs on Render's free plan, which sleeps when nobody is using it. The first v
 
 ```mermaid
 graph TD
-    START([Start]) --> plan
+    START([Start]) --> guard
+    guard -. allowed .-> plan
+    guard -. refused .-> END
     plan --> review_plan
-    review_plan --> search
+    review_plan -.-> search
+    review_plan -. edit refused .-> END
     search -. fewer than 3 papers .-> widen
     widen --> search
     search -. nothing found .-> END
@@ -20,7 +23,8 @@ graph TD
     rank --> review_papers
     review_papers --> read
     read --> retrieve
-    retrieve --> write
+    retrieve --> screen
+    screen --> write
     write -. written review .-> check
     write -. direct quotes .-> END
     check -. all supported .-> END

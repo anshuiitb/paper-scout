@@ -1,4 +1,4 @@
-"""Step 5: pause so the reader can choose which papers to read."""
+"""Step 6: pause so the reader can choose which papers to read."""
 
 from langgraph.types import interrupt
 

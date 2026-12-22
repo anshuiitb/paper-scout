@@ -1,4 +1,4 @@
-"""Step 6: open the chosen papers together and cut them into chunks."""
+"""Step 7: open the chosen papers together and cut them into chunks."""
 
 from langsmith.utils import ContextThreadPoolExecutor
 

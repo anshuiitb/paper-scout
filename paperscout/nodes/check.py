@@ -1,8 +1,10 @@
-"""Step 9: compare every sentence of the review with the passages it cites."""
+"""Step 11: compare every sentence of the review with the passages it cites."""
 
-from ..checks import check_claims
+from ..checks import check_review
 from ..state import State
 
 
 def check(state: State) -> State:
-    return {"claims": check_claims(state["review"], state["evidence"])}
+    claims, compared = check_review(state["review"], state["evidence"])
+    notes = [] if compared else ["The meaning check is unavailable, so sentences were only checked for matching topics and figures."]
+    return {"claims": claims, "notes": notes}

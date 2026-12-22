@@ -1,4 +1,4 @@
-"""Step 3: look for papers in every source at once."""
+"""Step 4: look for papers in every source at once."""
 
 from ..sources import search_papers
 from ..state import State

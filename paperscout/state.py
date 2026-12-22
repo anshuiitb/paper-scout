@@ -11,6 +11,8 @@ class State(TypedDict, total=False):
     autopilot: bool  # skip the two approval steps
     aspects: list[str]
     queries: list[str]
+    blocked: str  # why the question was refused
+    quotes_only: bool  # keep language models out of this run
     widened: bool
     papers: list[Paper]
     chunks: list[dict]  # {"heading", "text", "paper"}
@@ -20,5 +22,5 @@ class State(TypedDict, total=False):
     unanswered: list[str]
     remarks: str
     claims: list[dict]
-    revised: bool
+    removed: list[dict]  # sentences taken out because their sources do not support them
     notes: Annotated[list[str], add]  # messages for the reader; each node's notes are appended

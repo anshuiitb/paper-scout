@@ -23,6 +23,8 @@ OPENALEX_API_KEY = os.getenv("OPENALEX_API_KEY", "")  # optional, for a larger s
 PLAN_MODEL = os.getenv("PLAN_MODEL") or "openai/gpt-oss-20b"
 WRITE_MODEL = os.getenv("WRITE_MODEL") or "openai/gpt-oss-120b"
 JUDGE_MODEL = os.getenv("JUDGE_MODEL") or "qwen/qwen3.8-27b"  # a different family from the writer, so it does not favour its own style
+CHECK_MODEL = os.getenv("CHECK_MODEL") or JUDGE_MODEL  # compares each sentence with its sources
+SAFETY_MODEL = os.getenv("SAFETY_MODEL") or "openai/gpt-oss-safeguard-20b"
 
 MIN_PAPERS = 3  # widen the search once below this
 PAPERS_TO_SCORE = _int("PAPERS_TO_SCORE", 16)
@@ -41,3 +43,5 @@ SUPPORTED = -0.5
 MODEL_THREADS = _int("MODEL_THREADS", min(4, os.cpu_count() or 1))
 # Protects the Groq quota when the app is public.
 MAX_RUNS_PER_HOUR = _int("MAX_RUNS_PER_HOUR", 20)
+MAX_RUNS_PER_VISITOR = _int("MAX_RUNS_PER_VISITOR", 6)
+MAX_PARALLEL_RUNS = _int("MAX_PARALLEL_RUNS", 2)  # more at once could run a small server out of memory
