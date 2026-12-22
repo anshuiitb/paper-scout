@@ -1,0 +1,147 @@
+[
+ {
+  "question": "How does CRAG correct bad retrieval compared to Self-RAG?",
+  "papers": [
+   "2401.15884",
+   "2310.11511"
+  ],
+  "set": "tuned"
+ },
+ {
+  "question": "How do ResNet and ViT compare on ImageNet?",
+  "papers": [
+   "1512.03385",
+   "2010.11929"
+  ],
+  "set": "tuned"
+ },
+ {
+  "question": "How did GPT-3, T5 and BERT differ in pre-training?",
+  "papers": [
+   "2005.14165",
+   "1910.10683",
+   "1810.04805"
+  ],
+  "set": "tuned"
+ },
+ {
+  "question": "How do HyDE and DPR improve retrieval over BM25?",
+  "papers": [
+   "2212.10496",
+   "2004.04906"
+  ],
+  "set": "tuned"
+ },
+ {
+  "question": "How does LoRA reduce the cost of fine-tuning?",
+  "papers": [
+   "2106.09685"
+  ],
+  "set": "tuned"
+ },
+ {
+  "question": "How does FlashAttention speed up transformers?",
+  "papers": [
+   "2205.14135"
+  ],
+  "set": "tuned"
+ },
+ {
+  "question": "How does RAPTOR organise long documents for retrieval?",
+  "papers": [
+   "2401.18059"
+  ],
+  "set": "named"
+ },
+ {
+  "question": "How does ReAct combine reasoning with actions?",
+  "papers": [
+   "2210.03629"
+  ],
+  "set": "named"
+ },
+ {
+  "question": "How does DDPM generate images from noise?",
+  "papers": [
+   "2006.11239"
+  ],
+  "set": "named"
+ },
+ {
+  "question": "How well does CLIP transfer to new image tasks without training?",
+  "papers": [
+   "2103.00020"
+  ],
+  "set": "named"
+ },
+ {
+  "question": "How does ColBERT keep passage search fast?",
+  "papers": [
+   "2004.12832"
+  ],
+  "set": "named"
+ },
+ {
+  "question": "How much memory does QLoRA save when fine-tuning large models?",
+  "papers": [
+   "2305.14314"
+  ],
+  "set": "named"
+ },
+ {
+  "question": "Can a language model learn from human preferences without a separate reward model?",
+  "papers": [
+   "2305.18290"
+  ],
+  "set": "described"
+ },
+ {
+  "question": "Do language models make good use of information in the middle of a long input?",
+  "papers": [
+   "2307.03172"
+  ],
+  "set": "described"
+ },
+ {
+  "question": "For a fixed computing budget, how should language model size and training data be balanced?",
+  "papers": [
+   "2203.15556"
+  ],
+  "set": "described"
+ },
+ {
+  "question": "How can a small neural network learn from the outputs of a larger one?",
+  "papers": [
+   "1503.02531"
+  ],
+  "set": "described"
+ },
+ {
+  "question": "Does showing worked reasoning steps in the prompt help language models solve maths problems?",
+  "papers": [
+   "2201.11903"
+  ],
+  "set": "described"
+ },
+ {
+  "question": "How can a small draft model speed up text generation without changing the output?",
+  "papers": [
+   "2211.17192"
+  ],
+  "set": "described"
+ },
+ {
+  "question": "Can language models teach themselves to use tools such as a calculator or search engine?",
+  "papers": [
+   "2302.04761"
+  ],
+  "set": "described"
+ },
+ {
+  "question": "How can a text generator be combined with a retriever over Wikipedia and trained end to end?",
+  "papers": [
+   "2005.11401"
+  ],
+  "set": "described"
+ }
+]

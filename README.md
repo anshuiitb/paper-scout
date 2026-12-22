@@ -68,6 +68,8 @@ A search for "Self-RAG retrieval policy" can miss the Self-RAG paper, and "ResNe
 2. That title, or the name if there is no title, gets its own search. A title the model made up matches nothing, so it is ignored.
 3. Without a title, a paper counts if it is called that name or its abstract introduces it ("we propose ... (CRAG)"). Several papers can share a name, so the one closest to the question wins.
 
+`python -m evals.run_papers` measures this on 20 questions with known papers, some of which are only described and never named.
+
 ## How passages are found
 
 - **Indexing:** each paper is cut into chunks of about 600 characters, searched together with their section heading. Each chunk gets a vector.
@@ -167,7 +169,9 @@ paperscout/
   config.py             Settings from .env
 evals/
   run_ab.py             Compare prompts
+  run_answers.py        Score whole answers against key points
   run_check.py          Measure the source check
+  run_papers.py         Measure whether the right papers are found
   run_retrieval.py      Measure passage retrieval
 tests/                  One test file per area
 ```

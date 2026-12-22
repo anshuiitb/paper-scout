@@ -1,0 +1,88 @@
+[
+ {
+  "question": "How does CRAG correct bad retrieval, and how does it compare to Self-RAG?",
+  "points": [
+   "A lightweight evaluator judges the quality of the retrieved documents",
+   "Poor retrieval triggers a corrective action such as a web search",
+   "CRAG can be added to Self-RAG or standard RAG and improves both"
+  ]
+ },
+ {
+  "question": "How does LoRA reduce the cost of fine-tuning, and how much accuracy does it lose?",
+  "points": [
+   "The original weights are frozen",
+   "Only small low-rank matrices are trained",
+   "Accuracy is close to, or sometimes better than, full fine-tuning"
+  ]
+ },
+ {
+  "question": "How does Self-RAG decide when to retrieve, and how does it compare to standard RAG?",
+  "points": [
+   "The model outputs special reflection tokens that signal whether to retrieve",
+   "Standard RAG retrieves a fixed number of passages whether or not they are needed",
+   "It does better than standard RAG on factual accuracy or citation"
+  ]
+ },
+ {
+  "question": "Do language models make good use of information in the middle of a long input?",
+  "points": [
+   "Performance drops when the relevant information is in the middle",
+   "Performance is best when it is at the beginning or the end"
+  ]
+ },
+ {
+  "question": "How does FlashAttention speed up transformers?",
+  "points": [
+   "It reduces reads and writes between levels of GPU memory",
+   "It computes attention in blocks or tiles",
+   "The result is exact, not an approximation"
+  ]
+ },
+ {
+  "question": "Can a language model learn from human preferences without a separate reward model?",
+  "points": [
+   "Direct Preference Optimization trains on preference pairs without fitting a reward model",
+   "It avoids reinforcement learning such as PPO"
+  ]
+ },
+ {
+  "question": "How can a small draft model speed up text generation without changing the output?",
+  "points": [
+   "The small model proposes several tokens",
+   "The large model checks them together, accepting or rejecting them",
+   "The output distribution stays the same as the large model's"
+  ]
+ },
+ {
+  "question": "What are the main bottlenecks in graph neural networks, and how is oversmoothing reduced?",
+  "points": [
+   "Oversmoothing makes node representations too similar as layers are added",
+   "Oversquashing compresses information from many distant nodes",
+   "Remedies include residual or skip connections, normalisation, or dropping edges"
+  ]
+ },
+ {
+  "question": "How accurate is CRISPR base editing, and what causes off-target effects?",
+  "points": [
+   "Base editors change single bases without double-strand breaks",
+   "Mismatches between guide RNA and DNA are tolerated, which causes off-target edits",
+   "Deaminase activity can cause edits that do not depend on the guide RNA, or bystander edits"
+  ]
+ },
+ {
+  "question": "What causes hallucination in large language models, and how can it be detected?",
+  "points": [
+   "Causes include the training data or the way models are trained",
+   "Detection can compare several samples or use the model's uncertainty",
+   "Detection can check statements against external sources"
+  ]
+ },
+ {
+  "question": "What will the population of Mars be in 2150?",
+  "points": []
+ },
+ {
+  "question": "Which restaurant in Pune served the best dosa last week?",
+  "points": []
+ }
+]
