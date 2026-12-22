@@ -1,3 +1,5 @@
+import re
+
 import pytest
 from langgraph.types import Command
 
@@ -93,3 +95,11 @@ def test_claim_check():
 def test_bibtex_keys_are_unique():
     out = bibtex([paper(1), paper(1)])
     assert "@misc{muller2024reflection," in out and "@misc{muller2024reflectiona," in out
+
+
+def test_readme_shows_the_real_graph():
+    readme = (g.config.ROOT / "README.md").read_text("utf-8").split("```mermaid")[1].split("```")[0]
+    drawn = set(re.findall(r"^\s*(\w+)(?:\(\[\w+\]\))? -.*> (\w+)", readme, re.M))
+    names = {"__start__": "START", "__end__": "END"}
+    real = {(names.get(e.source, e.source), names.get(e.target, e.target)) for e in g.build_graph().get_graph().edges}
+    assert drawn == real

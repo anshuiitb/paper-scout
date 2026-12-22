@@ -1,56 +1,103 @@
 # PaperScout
 
-A literature research agent that runs entirely in your browser. Ask a question, and it finds papers, reads them, and answers with passages you can check.
+A literature research agent built with LangGraph. Ask a question, and it finds papers, reads them, and answers with passages you can check.
 
-**Live site: https://anshuiitb.github.io/paper-scout/**
+## The graph
 
-## How it works
+```mermaid
+graph TD
+    START([Start]) --> plan
+    plan --> review_plan
+    review_plan --> search
+    search -. fewer than 3 papers .-> widen
+    widen --> search
+    search -. nothing found .-> END
+    search -.-> rank
+    rank --> review_papers
+    review_papers --> read
+    read --> retrieve
+    retrieve --> write
+    write -. written review .-> check
+    write -. direct quotes .-> END
+    check -. all supported .-> END
+    check -. some fail .-> revise
+    revise --> END([End])
 
-| Stage | What happens |
+    classDef human fill:#ffe27a,stroke:#16507f,color:#14222f
+    class review_plan,review_papers human
+```
+
+The two yellow nodes pause the graph with `interrupt()` until you answer.
+
+| Node | What it does |
 |---|---|
-| Plan | Splits the question into parts and writes search queries. **You can edit both.** |
-| Search | Queries arXiv (through Hugging Face Papers), OpenAlex and Europe PMC in parallel. Widens the search once if fewer than 3 papers match. |
-| Choose papers | A cross-encoder scores each abstract against the question. **You pick what to read.** |
-| Read | Loads full text from arXiv, Europe PMC or NCBI. Falls back to the abstract when there is no readable copy. |
-| Find passages | BM25 narrows each paper, sentence embeddings are fused in, and the cross-encoder picks the final 12 passages. |
-| Write | With a language model: a cited review. Without one: the best sentences, quoted directly. |
-| Check claims | Each cited sentence is compared with the passages it cites, and any figure missing from them is flagged. |
+| `plan` | Splits the question into parts and writes search queries |
+| `review_plan` | **You edit the plan** |
+| `search` | Queries arXiv, OpenAlex and Europe PMC in parallel |
+| `widen` | Adds shorter queries, once, if fewer than 3 papers match |
+| `rank` | Scores each abstract against the question with a cross-encoder |
+| `review_papers` | **You choose what to read** |
+| `read` | Loads full text from arXiv, Europe PMC or NCBI, or the abstract if there is no readable copy |
+| `retrieve` | Finds the best passages with keywords (BM25), then embeddings, then the cross-encoder |
+| `write` | Writes a cited review with Groq, or quotes the best sentences if no key is set |
+| `check` | Compares every sentence with the passages it cites, and flags figures they do not contain |
+| `revise` | Rewrites or removes the sentences that failed, once |
 
-You can download the result as Markdown and the references as BibTeX.
+## Run it
 
-There is no backend. Both ranking models run in a web worker through [Transformers.js](https://github.com/huggingface/transformers.js), and the first search downloads about 46 MB of model files, plus the runtime, which the browser then caches.
+Needs Python 3.12 or newer. On Windows:
 
-## Written reviews
-
-PaperScout works without any API key. To get a written review instead of quotes, select **Connect a language model** and paste a key from Groq, Cerebras or OpenRouter. The key is kept in that browser tab only and is sent only to the provider.
-
-## Run it locally
-
-Needs Node 20 or newer. There is nothing to install.
-
+```powershell
+python -m venv .venv
+.venv\Scripts\activate
+pip install -r requirements-dev.txt
+copy .env.example .env
+streamlit run app.py
 ```
-npm start    # http://localhost:5173
-npm test
+
+Then add your keys to `.env`. Both are optional:
+
+| Key | Without it |
+|---|---|
+| `GROQ_API_KEY` | Answers are direct quotes instead of a written review |
+| `LANGSMITH_API_KEY` | Runs are not traced |
+
+Run the tests with `pytest`. They need no keys or network.
+
+## Tracing
+
+With a LangSmith key, every run appears in the `paper-scout` project, with the time taken by each node, search, model call and ranking step. Traces include the questions people ask.
+
+## Comparing prompts
+
+Each prompt in [`paperscout/prompts.py`](paperscout/prompts.py) has named variants. This runs them all on the same questions and the same evidence, and prints a score table:
+
+```powershell
+python -m evals.run_ab write
+python -m evals.run_ab plan
 ```
+
+It measures how many sentences their sources support, how many are cited, grades from a separate judge model, and speed. With a LangSmith key, each variant is also saved as an experiment. Set the winner in `ACTIVE` in `prompts.py`.
 
 ## Code
 
 | File | Role |
 |---|---|
-| `js/pipeline.js` | The agent: stages, retry, approval steps, claim checking |
-| `js/text.js` | Planning without a model, chunking, BM25, rank fusion, BibTeX |
-| `js/sources.js` | Paper search and full text |
-| `js/worker.js`, `js/models.js` | Embedding and re-ranking models |
-| `js/llm.js` | Optional language model |
-| `js/app.js` | Interface |
+| `app.py` | The web page (Streamlit) |
+| `paperscout/graph.py` | The agent: state, nodes and routing. Start here |
+| `paperscout/prompts.py`, `llm.py` | Prompts and Groq calls |
+| `paperscout/sources.py` | Paper search and full text |
+| `paperscout/models.py` | The two ranking models |
+| `paperscout/checks.py` | Claim checking and quoted answers |
+| `paperscout/text.py` | Chunking, keyword ranking and the planner used without a key |
+| `evals/run_ab.py` | Prompt comparison |
 
-## Deploying
+## Deploy on Render
 
-The live site is the `gh-pages` branch, served as is with no build step:
+1. In Render, choose **New**, then **Blueprint**, and pick this repository. It reads `render.yaml`.
+2. Enter your keys when asked.
 
-```
-git push origin main:gh-pages
-```
+The free plan is slow and goes to sleep when idle, so the first visit takes longer. `MAX_RUNS_PER_HOUR` (20 by default) limits how fast visitors can use up your Groq quota.
 
 ## Limits
 
@@ -58,8 +105,6 @@ git push origin main:gh-pages
 - Paywalled papers are read from their abstracts only.
 - The search services are free and shared, so one may be briefly unavailable. The others still answer.
 
-## Credits
+## Models
 
-Inspired by [Paper-Pilot](https://github.com/Akshat-0105/Paper-Pilot), a Python and LangGraph research agent. The stages and approval steps follow its design; the code here is written from scratch for the browser.
-
-`models/` contains quantised ONNX copies of [all-MiniLM-L6-v2](https://huggingface.co/Xenova/all-MiniLM-L6-v2) and [ms-marco-MiniLM-L-6-v2](https://huggingface.co/Xenova/ms-marco-MiniLM-L-6-v2), by the Sentence Transformers project and converted by Xenova. Both original models are released under Apache 2.0.
+`models/` holds quantised ONNX copies of [all-MiniLM-L6-v2](https://huggingface.co/Xenova/all-MiniLM-L6-v2) and [ms-marco-MiniLM-L-6-v2](https://huggingface.co/Xenova/ms-marco-MiniLM-L-6-v2), by the Sentence Transformers project and converted by Xenova. The original models are released under Apache 2.0.
