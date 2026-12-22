@@ -1,0 +1,27 @@
+# Render reads this file when you choose New, then Blueprint.
+services:
+  - type: web
+    name: paper-scout
+    runtime: docker
+    plan: free
+    healthCheckPath: /_stcore/health
+    envVars:
+      - key: GROQ_API_KEY
+        sync: false # Render asks for this value
+      - key: LANGSMITH_API_KEY
+        sync: false
+      - key: LANGSMITH_TRACING
+        value: "true"
+      - key: LANGSMITH_PROJECT
+        value: paper-scout
+      # The free plan has a tenth of a CPU, so the ranking models read less text.
+      - key: MODEL_THREADS
+        value: 1
+      - key: PAPERS_TO_SCORE
+        value: 8
+      - key: CHUNKS_PER_PAPER
+        value: 6
+      - key: CHUNKS_TO_RERANK
+        value: 10
+      - key: EVIDENCE_SIZE
+        value: 8
