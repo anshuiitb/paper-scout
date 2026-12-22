@@ -3,7 +3,7 @@ import re
 import pytest
 from langgraph.types import Command
 
-from paperscout import checks, graph as g, llm
+from paperscout import checks, config, graph as g, llm
 from paperscout.report import bibtex, markdown
 from paperscout.text import keywords
 
@@ -20,10 +20,10 @@ def paper(n):
 def offline(monkeypatch):
     """Replace the network and the models. The stand-in reranker counts shared words."""
     fake = lambda pairs: [2 * len(set(keywords(q)) & set(keywords(d))) - 1 for q, d in pairs]
-    monkeypatch.setattr(g, "rerank", fake)
+    monkeypatch.setattr("paperscout.ranking.rerank", fake)
     monkeypatch.setattr(checks, "rerank", fake)
-    monkeypatch.setattr(g, "search_papers", lambda qs: ([paper(i) for i in range(4)], []))
-    monkeypatch.setattr(g, "fetch_sections", lambda p: ([{"heading": "Method", "paragraphs": [BODY]}], True))
+    monkeypatch.setattr("paperscout.nodes.search.search_papers", lambda qs: ([paper(i) for i in range(4)], []))
+    monkeypatch.setattr("paperscout.nodes.read.fetch_sections", lambda p: ([{"heading": "Method", "paragraphs": [BODY]}], True))
     monkeypatch.setattr(llm, "available", lambda: False)
 
 
@@ -54,7 +54,7 @@ def test_pauses_twice_and_uses_the_answers():
 
 def test_widens_the_search_once(monkeypatch):
     calls = []
-    monkeypatch.setattr(g, "search_papers", lambda qs: (calls.append(qs), ([], []))[1])
+    monkeypatch.setattr("paperscout.nodes.search.search_papers", lambda qs: (calls.append(qs), ([], []))[1])
     state = run("reflection tokens retrieval")
     assert len(calls) == 2 and state["papers"] == []
 
@@ -98,7 +98,7 @@ def test_bibtex_keys_are_unique():
 
 
 def test_readme_shows_the_real_graph():
-    readme = (g.config.ROOT / "README.md").read_text("utf-8").split("```mermaid")[1].split("```")[0]
+    readme = (config.ROOT / "README.md").read_text("utf-8").split("```mermaid")[1].split("```")[0]
     drawn = set(re.findall(r"^\s*(\w+)(?:\(\[\w+\]\))? -.*> (\w+)", readme, re.M))
     names = {"__start__": "START", "__end__": "END"}
     real = {(names.get(e.source, e.source), names.get(e.target, e.target)) for e in g.build_graph().get_graph().edges}

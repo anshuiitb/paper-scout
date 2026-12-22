@@ -18,9 +18,15 @@ from langchain_core.prompts import ChatPromptTemplate
 from langsmith import Client, evaluate
 from pydantic import BaseModel, Field
 
-from paperscout import config, graph, llm, prompts
+from paperscout import config, llm, prompts
 from paperscout.checks import check_claims
+from paperscout.nodes.rank import rank
+from paperscout.nodes.read import read
+from paperscout.nodes.retrieve import retrieve
+from paperscout.nodes.review_papers import review_papers
+from paperscout.nodes.search import search
 from paperscout.sources import search_papers
+from paperscout.text import simple_plan
 
 HERE = config.ROOT / "evals"
 QUESTIONS = json.loads((HERE / "questions.json").read_text("utf-8"))
@@ -35,8 +41,8 @@ def evidence_for(question: str) -> dict:
         saved = json.loads(path.read_text("utf-8"))
         if saved["question"] == question:
             return saved
-    state = {"question": question, "autopilot": True, **graph.simple_plan(question)}
-    for node in (graph.search, graph.rank, graph.review_papers, graph.read, graph.retrieve):
+    state = {"question": question, "autopilot": True, **simple_plan(question)}
+    for node in (search, rank, review_papers, read, retrieve):
         state.update(node(state))
     saved = {key: state[key] for key in ("question", "aspects", "evidence")}
     path.parent.mkdir(exist_ok=True)
@@ -79,7 +85,7 @@ def run_plan(question: str, version: str) -> dict:
     seconds = time.perf_counter() - start
     papers, _ = search_papers(plan.queries)
     # Judge every plan against the original question, so a plan cannot win by asking easier ones.
-    best = graph.rank({"question": question, "aspects": [], "papers": papers})["papers"] if papers else []
+    best = rank({"question": question, "aspects": [], "papers": papers})["papers"] if papers else []
     scores = [p["score"] for p in best[:5]]
     return {**plan.model_dump(), "scores": {
         "top5_relevance": statistics.mean(scores) if scores else -12.0,

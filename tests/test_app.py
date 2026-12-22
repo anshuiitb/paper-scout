@@ -2,8 +2,7 @@
 
 from streamlit.testing.v1 import AppTest
 
-from paperscout import graph
-from tests.test_graph import offline, paper  # noqa: F401  (offline is an automatic fixture)
+from tests.test_graph import offline  # noqa: F401  (this is an automatic fixture)
 
 
 def press(app, label):
@@ -33,7 +32,7 @@ def test_empty_question_and_example_button():
 
 
 def test_no_papers(monkeypatch):
-    monkeypatch.setattr(graph, "search_papers", lambda qs: ([], []))
+    monkeypatch.setattr("paperscout.nodes.search.search_papers", lambda qs: ([], []))
     app = AppTest.from_file("../app.py", default_timeout=20).run()
     app.text_area[0].set_value("reflection tokens")
     app.checkbox[0].check()
