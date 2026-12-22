@@ -18,6 +18,7 @@ def _int(name: str, default: int) -> int:
 
 
 GROQ_API_KEY = os.getenv("GROQ_API_KEY", "")
+OPENALEX_API_KEY = os.getenv("OPENALEX_API_KEY", "")  # optional, for a larger search allowance
 # Planning is easy, so it runs on a smaller model. That also spreads load over two rate limits.
 PLAN_MODEL = os.getenv("PLAN_MODEL") or "openai/gpt-oss-20b"
 WRITE_MODEL = os.getenv("WRITE_MODEL") or "openai/gpt-oss-120b"
@@ -25,6 +26,7 @@ JUDGE_MODEL = os.getenv("JUDGE_MODEL") or "qwen/qwen3.8-27b"  # a different fami
 
 MIN_PAPERS = 3  # widen the search once below this
 PAPERS_TO_SCORE = _int("PAPERS_TO_SCORE", 16)
+SEARCH_SECONDS = 6  # a source slower than this is skipped
 PAPERS_SHOWN = 12
 PAPERS_PRESELECTED = 5
 MAX_PAPERS = 8

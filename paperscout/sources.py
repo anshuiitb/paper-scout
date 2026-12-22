@@ -3,7 +3,8 @@
 import re
 import threading
 import time
-from concurrent.futures import as_completed
+from collections import OrderedDict
+from concurrent.futures import as_completed, wait
 from typing import NotRequired, TypedDict
 from warnings import filterwarnings
 
@@ -12,7 +13,8 @@ from bs4 import BeautifulSoup, XMLParsedAsHTMLWarning
 from langsmith import traceable
 from langsmith.utils import ContextThreadPoolExecutor
 
-from .text import normalize_title, squash
+from .config import OPENALEX_API_KEY, SEARCH_SECONDS
+from .text import normalize_title, squash, tokenize
 
 filterwarnings("ignore", category=XMLParsedAsHTMLWarning)
 
@@ -54,7 +56,28 @@ def _arxiv(arxiv_id: str, **fields) -> Paper:
 # ---------- Search ----------
 
 def search_arxiv(query: str) -> list[Paper]:
-    """arXiv papers through the Hugging Face Papers index, which understands meaning as well as keywords."""
+    """arXiv papers from Hugging Face, whose search understands meaning, or from arXiv itself if that is busy."""
+    try:
+        return _search_hugging_face(query)
+    except httpx.HTTPError:
+        return _search_arxiv_api(query)
+
+
+def _search_arxiv_api(query: str) -> list[Paper]:
+    words = " AND ".join(f"all:{w}" for w in tokenize(query))
+    feed = BeautifulSoup(_get("https://export.arxiv.org/api/query", timeout=10, search_query=words, max_results=8,
+                              sortBy="relevance").text, "lxml-xml")
+    papers = []
+    for entry in feed.find_all("entry"):
+        found = re.search(r"arxiv\.org/abs/(.+?)(?:v\d+)?$", entry.id.get_text(strip=True))
+        if found:
+            papers.append(_arxiv(found[1], title=squash(entry.title.get_text()), abstract=squash(entry.summary.get_text()),
+                                 authors=[squash(a.find("name").get_text()) for a in entry.find_all("author")],
+                                 year=entry.published.get_text()[:4]))
+    return papers
+
+
+def _search_hugging_face(query: str) -> list[Paper]:
     return [_arxiv(p["id"], title=squash(p.get("title")), abstract=squash(p.get("summary")),
                    authors=[a["name"] for a in p.get("authors") or [] if a.get("name")],
                    year=(p.get("publishedAt") or "")[:4])
@@ -70,7 +93,7 @@ def abstract_from_index(index: dict | None) -> str:
 def search_openalex(query: str) -> list[Paper]:
     data = _get("https://api.openalex.org/works", timeout=10, search=query, filter="has_abstract:true",
                 select="id,ids,doi,title,authorships,abstract_inverted_index,publication_year,primary_location,locations",
-                **{"per-page": 6}).json()
+                **{"per-page": 6}, **({"api_key": OPENALEX_API_KEY} if OPENALEX_API_KEY else {})).json()
     papers = []
     for work in data["results"]:
         fields = {
@@ -134,21 +157,35 @@ def _readable(paper: Paper) -> bool:
     return bool(paper.get("arxiv_id") or paper.get("pmcid"))
 
 
+_cache: OrderedDict[tuple[str, str], list[Paper]] = OrderedDict()  # recent answers, to respect the services' limits
+
+
+def _search_one(source: str, query: str) -> list[Paper] | None:
+    """One query on one source, or None if the source failed."""
+    key = (source, query.lower())
+    if key not in _cache:
+        try:
+            papers = SOURCES[source](query)
+        except (httpx.HTTPError, ValueError, KeyError, TypeError, AttributeError):
+            return None
+        _cache[key] = papers
+        while len(_cache) > 300:
+            _cache.popitem(last=False)
+        return papers
+    return _cache[key]
+
+
 @traceable(run_type="retriever")
 def search_papers(queries: list[str]) -> tuple[list[Paper], list[str]]:
-    """Run every query on every source. Returns the papers and the names of sources that failed."""
-    jobs = [(name, query) for name in SOURCES for query in queries]
-
-    def run(job):
-        try:
-            return SOURCES[job[0]](job[1])
-        except (httpx.HTTPError, ValueError, KeyError, TypeError):
-            return None
-
-    with ContextThreadPoolExecutor(max_workers=8) as pool:
-        results = list(pool.map(run, jobs))
-    answered = {name for (name, _), result in zip(jobs, results) if result is not None}
-    return dedupe([p for r in results for p in r or []]), [n for n in SOURCES if n not in answered]
+    """Run every query on every source. Returns the papers and the names of sources that failed or were too slow."""
+    jobs = [(source, query) for source in SOURCES for query in queries]
+    pool = ContextThreadPoolExecutor(max_workers=len(jobs))
+    futures = [pool.submit(_search_one, *job) for job in jobs]
+    wait(futures, timeout=SEARCH_SECONDS)
+    pool.shutdown(wait=False)
+    results = [f.result() if f.done() else None for f in futures]
+    answered = {source for (source, _), result in zip(jobs, results) if result is not None}
+    return dedupe([p for r in results for p in r or []]), [s for s in SOURCES if s not in answered]
 
 
 # ---------- Full text ----------

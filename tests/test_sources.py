@@ -1,6 +1,14 @@
+import time
+
 import httpx
+import pytest
 
 from paperscout import sources as s
+
+
+@pytest.fixture(autouse=True)
+def empty_cache():
+    s._cache.clear()
 
 
 def paper(id, title="A b", **extra):
@@ -48,3 +56,26 @@ def test_falls_back_to_the_abstract(monkeypatch):
         raise httpx.HTTPError("404")
     monkeypatch.setattr(s, "_get", missing)
     assert s.fetch_sections(paper("arxiv:1", arxiv_id="1")) == ([{"heading": "Abstract", "paragraphs": ["z"]}], False)
+
+
+def test_slow_sources_are_skipped_and_answers_are_cached(monkeypatch):
+    calls = []
+    monkeypatch.setattr(s, "SEARCH_SECONDS", 0.2)
+    monkeypatch.setattr(s, "SOURCES", {"Fast": lambda q: calls.append(q) or [paper(q)], "Slow": lambda q: time.sleep(0.6)})
+    assert s.search_papers(["one"])[1] == ["Slow"]
+    s.search_papers(["one"])
+    assert calls == ["one"]
+
+
+def test_arxiv_itself_is_the_backup(monkeypatch):
+    feed = """<feed xmlns="http://www.w3.org/2005/Atom"><entry><id>http://arxiv.org/abs/2310.11511v1</id>
+      <published>2023-10-17T00:00:00Z</published><title>Self-RAG</title><summary>Reflection.</summary>
+      <author><name>Akari Asai</name></author></entry></feed>"""
+
+    def get(url, **_params):
+        if "huggingface" in url:
+            raise httpx.HTTPError("429")
+        return httpx.Response(200, text=feed)
+    monkeypatch.setattr(s, "_get", get)
+    found = s.search_arxiv("self-rag")[0]
+    assert (found["arxiv_id"], found["authors"], found["year"]) == ("2310.11511", ["Akari Asai"], "2023")
