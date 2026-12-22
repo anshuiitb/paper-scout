@@ -14,6 +14,7 @@ from langsmith import traceable
 from langsmith.utils import ContextThreadPoolExecutor
 
 from .config import OPENALEX_API_KEY, SEARCH_SECONDS
+from .guardrails import clean_text, safe_url
 from .text import normalize_title, squash, tokenize
 
 filterwarnings("ignore", category=XMLParsedAsHTMLWarning)
@@ -34,14 +35,31 @@ class Paper(TypedDict):
     full_text: NotRequired[bool]
 
 
+# The only websites this app contacts for papers. Redirects are checked too.
+HOSTS = {"huggingface.co", "export.arxiv.org", "arxiv.org", "api.openalex.org", "www.ebi.ac.uk", "eutils.ncbi.nlm.nih.gov"}
+MAX_BYTES = 12_000_000  # a larger page could use up a small server's memory
+
+
+def _check_host(request: httpx.Request) -> None:
+    if request.url.scheme != "https" or request.url.host not in HOSTS:
+        raise httpx.RequestError(f"{request.url.host} is not an allowed source", request=request)
+
+
 client = httpx.Client(timeout=20, follow_redirects=True, headers={"User-Agent": "paper-scout/2.0"},
+                      event_hooks={"request": [_check_host]},
                       transport=httpx.HTTPTransport(retries=1))
 
 
 def _get(url: str, timeout: float = 20, **params) -> httpx.Response:
-    response = client.get(url, params=params or None, timeout=timeout)
-    response.raise_for_status()
-    return response
+    with client.stream("GET", url, params=params or None, timeout=timeout) as response:
+        response.raise_for_status()
+        body = bytearray()
+        for part in response.iter_bytes():
+            body += part
+            if len(body) > MAX_BYTES:
+                raise httpx.RequestError("The page is too large", request=response.request)
+        kind = {"content-type": response.headers.get("content-type", "")}
+        return httpx.Response(response.status_code, headers=kind, content=bytes(body), request=response.request)
 
 
 def _strip_tags(text: str | None) -> str:
@@ -141,7 +159,9 @@ def dedupe(papers: list[Paper]) -> list[Paper]:
     """Drop repeats by id or title, keeping the copy whose full text can be read."""
     out, seen = [], {}
     for paper in papers:
-        if not paper["title"] or not paper["abstract"]:
+        paper = {**paper, "title": clean_text(paper["title"]), "abstract": clean_text(paper["abstract"]),
+                 "url": safe_url(paper["url"])}
+        if not paper["title"] or not paper["abstract"] or not paper["url"]:
             continue
         title = normalize_title(paper["title"])
         at = seen.get(paper["id"], seen.get(title))
@@ -206,8 +226,20 @@ def plain_tex(tex: str) -> str:
     return squash(re.sub(r"\\[,;:! ]", " ", tex).replace("{", "").replace("}", ""))
 
 
+# Ways a page can hold text that readers do not see, which some papers use to plant instructions for an AI.
+HIDDEN = re.compile(r"display:none|visibility:hidden|opacity:0(?:\.0+)?(?:;|$)|font-size:0(?:\.\d+)?(?:px|pt|em|%)?(?:;|$)"
+                    r"|(?<![-\w])color:(?:white|#fff(?:fff)?\b|rgb\(255,255,255\))"
+                    r"|--ltx-fg-color:(?:white|#fff(?:fff)?\b)", re.I)
+
+
+def remove_hidden(soup: BeautifulSoup) -> None:
+    for node in soup.find_all(lambda t: t.has_attr("hidden") or HIDDEN.search(re.sub(r"\s", "", t.get("style") or ""))):
+        node.extract()
+
+
 def parse_arxiv(html: str) -> list[dict]:
     soup = BeautifulSoup(html, "lxml")
+    remove_hidden(soup)
     for math in soup.find_all("math"):
         math.replace_with(plain_tex(math.get("alttext") or math.get_text()))
     for node in soup.select(".ltx_bibliography, .ltx_authors, .ltx_note, .ltx_equation, .ltx_equationgroup, "
@@ -272,17 +304,21 @@ def fetch_pmc(pmcid: str) -> list[dict]:
         pool.shutdown(wait=False)
 
 
+ARXIV_ID = re.compile(r"(?:\d{4}\.\d{4,5}|[a-z-]+(?:\.[A-Z]{2})?/\d{7})(?:v\d+)?")
+
+
 @traceable(run_type="tool")
 def fetch_sections(paper: Paper) -> tuple[list[dict], bool]:
     """Full text as headed sections, or just the abstract when there is no readable copy."""
     sections = []
     try:
-        if paper.get("arxiv_id"):
+        if ARXIV_ID.fullmatch(paper.get("arxiv_id") or ""):
             sections = parse_arxiv(_get(f"https://arxiv.org/html/{paper['arxiv_id']}", timeout=25).text)
-        elif paper.get("pmcid"):
+        elif re.fullmatch(r"PMC\d+", paper.get("pmcid") or ""):
             sections = fetch_pmc(paper["pmcid"])
     except httpx.HTTPError:
         pass
+    sections = [{"heading": clean_text(s["heading"]), "paragraphs": [clean_text(p) for p in s["paragraphs"]]} for s in sections]
     if len(sections) > 1:
         return sections, True
     return [{"heading": "Abstract", "paragraphs": [paper["abstract"]]}], False

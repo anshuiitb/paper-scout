@@ -7,7 +7,7 @@ from .text import keywords, squash
 
 
 def _tex(text: str) -> str:
-    return re.sub(r"([&%$#_])", r"\\\1", squash(text).replace("\\", ""))
+    return re.sub(r"([&%$#_])", r"\\\1", re.sub(r"[\\{}]", "", squash(text)))
 
 
 def _key(paper: dict) -> str:
@@ -28,7 +28,7 @@ def bibtex(papers: list[dict]) -> str:
         fields = {
             "title": f"{{{_tex(p['title'])}}}", "author": " and ".join(map(_tex, p["authors"])), "year": p["year"],
             "journal": _tex(p["venue"]), "eprint": arxiv, "archivePrefix": arxiv and "arXiv",
-            "doi": p.get("doi"), "url": p["url"],
+            "doi": re.sub(r"[\\{}]", "", p.get("doi") or ""), "url": p["url"],
         }
         body = ",\n".join(f"  {k} = {{{v}}}" for k, v in fields.items() if v)
         entries.append(f"@{'misc' if arxiv else 'article'}{{{key},\n{body}\n}}")
@@ -49,9 +49,8 @@ def markdown(state: dict) -> str:
         out += [f"## {theme['aspect']}", *(f"> {q['text']} [{q['id']}]" for q in theme["quotes"])]
     if state.get("unanswered"):
         out += ["## Not answered by these papers", "\n".join(f"- {u}" for u in state["unanswered"])]
-    failed = [c for c in state.get("claims") or [] if not c["ok"]]
-    if failed:
-        out += ["## Sentences to double-check", "\n".join(f"- {c['text']} ({c['reason']})" for c in failed)]
+    if state.get("removed"):
+        out += ["## Sentences left out", "\n".join(f"- {c['text']} ({c['reason']})" for c in state["removed"])]
     if state.get("remarks"):
         out.append(state["remarks"])
     out += ["## Passages cited", *(f"[{i}] {e['paper']['title']}, {e['heading']}. {e['paper']['url']}"

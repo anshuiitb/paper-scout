@@ -12,7 +12,7 @@ def empty_cache():
 
 
 def paper(id, title="A b", **extra):
-    return {"id": id, "title": title, "abstract": "z", **extra}
+    return {"id": id, "title": title, "abstract": "z", "url": "https://x", **extra}
 
 
 def test_dedupe_prefers_readable_copies():
