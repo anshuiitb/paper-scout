@@ -81,16 +81,37 @@ It measures how many sentences their sources support, how many are cited, grades
 
 ## Code
 
-| File | Role |
-|---|---|
-| `app.py` | The web page (Streamlit) |
-| `paperscout/graph.py` | The agent: state, nodes and routing. Start here |
-| `paperscout/prompts.py`, `llm.py` | Prompts and Groq calls |
-| `paperscout/sources.py` | Paper search and full text |
-| `paperscout/models.py` | The two ranking models |
-| `paperscout/checks.py` | Claim checking and quoted answers |
-| `paperscout/text.py` | Chunking, keyword ranking and the planner used without a key |
-| `evals/run_ab.py` | Prompt comparison |
+Each file does one job. To follow the agent, read `graph.py`, then `state.py`, then `nodes/` in graph order.
+
+```
+app.py                  Web page (Streamlit)
+paperscout/
+  graph.py              Connects the steps and decides which comes next
+  state.py              The data shared between steps
+  nodes/                One file per step of the graph
+    plan.py             Split the question and write searches
+    review_plan.py      Pause for you to edit the plan
+    search.py           Find papers
+    widen.py            Search again if too few were found
+    rank.py             Put the best papers first
+    review_papers.py    Pause for you to choose papers
+    read.py             Load the full text
+    retrieve.py         Find the passages that matter
+    write.py            Write the review
+    check.py            Check it against the sources
+    revise.py           Fix what failed
+  prompts.py            Every prompt and its variants
+  llm.py                Calls to Groq
+  sources.py            arXiv, OpenAlex, Europe PMC and NCBI
+  models.py             The two ranking models
+  ranking.py            Scoring shared by rank and retrieve
+  checks.py             Claim checking and quoted answers
+  text.py               Chunking, keyword ranking and the planner used without a key
+  report.py             BibTeX and Markdown downloads
+  config.py             Settings from .env
+evals/run_ab.py         Prompt comparison
+tests/                  One test file per area
+```
 
 ## Deploy on Render
 
