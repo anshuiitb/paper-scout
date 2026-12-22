@@ -1,5 +1,6 @@
 """Language model calls. Each returns a validated Pydantic object."""
 
+from langchain_core.exceptions import OutputParserException
 from langchain_groq import ChatGroq
 from pydantic import BaseModel, Field
 
@@ -28,7 +29,9 @@ def available() -> bool:
 def ask(model: str, prompt, schema: type[BaseModel], name: str, **values):
     """Fill the prompt, call Groq and return a `schema` object. `name` labels the call in LangSmith."""
     llm = ChatGroq(model=model, api_key=config.GROQ_API_KEY, temperature=0.2, max_retries=3, timeout=90)
-    chain = prompt | llm.with_structured_output(schema, method="json_schema")
+    # Strict mode makes Groq follow the schema. The retry covers the rare reply that still does not parse.
+    structured = llm.with_structured_output(schema, method="json_schema", strict=model.startswith("openai/gpt-oss"))
+    chain = prompt | structured.with_retry(retry_if_exception_type=(OutputParserException,), stop_after_attempt=2)
     return chain.with_config(run_name=name).invoke(values)
 
 
