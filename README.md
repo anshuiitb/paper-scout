@@ -68,15 +68,18 @@ A search for "Self-RAG retrieval policy" can miss the Self-RAG paper, and "ResNe
 2. That title, or the name if there is no title, gets its own search. A title the model made up matches nothing, so it is ignored.
 3. Without a title, a paper counts if it is called that name or its abstract introduces it ("we propose ... (CRAG)"). Several papers can share a name, so the one closest to the question wins.
 
-`python -m evals.run_papers` measures this on 20 questions with 25 known papers, and counts how many are ticked for reading. "Without" leaves out the searches for names:
+A question can also describe a paper without naming it, such as "How can a small network learn from a larger one?". The planning model then suggests up to three papers it knows. One counts only if a paper with exactly that title is found, and all but the first must also be close to the question.
+
+`python -m evals.run_papers` measures this on 28 questions with 33 known papers, and counts how many are ticked for reading. "Without" leaves out the searches for names and suggested papers:
 
 | Questions | Papers | Without | With |
 | --- | --- | --- | --- |
-| Name a method, used while building this | 11 | 5 | 10 |
+| Name a method, used while building this | 11 | 3 | 10 |
 | Name a method, not used | 6 | 4 | 6 |
-| Describe an idea without naming it | 8 | 4 | 4 |
+| Describe an idea, used while building this | 8 | 2 | 6 |
+| Describe an idea, written afterwards | 8 | 4 | 5 |
 
-One run. Questions that only describe an idea are the weak spot, because this search cannot help them.
+One run, with the described questions ranked again after a later fix. They are still the weak spot: if the planning model does not think of the paper, nothing else finds it.
 
 ## How passages are found
 
@@ -94,6 +97,8 @@ One run. Questions that only describe an idea are the weak spot, because this se
 The settings were chosen on these same questions, so expect a smaller gain on new ones.
 
 ## Security
+
+`python -m evals.run_guards` checks that normal research questions are not refused. The safety model allowed all 20 it was given. How many harmful questions it catches has not been measured.
 
 - **Questions** are screened by a safety model. API keys and email addresses are removed before anything is sent or logged.
 - **Papers** are untrusted text. Hidden text and invisible characters are removed, and passages that give instructions to an AI are left out.
