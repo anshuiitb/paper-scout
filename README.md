@@ -68,7 +68,15 @@ A search for "Self-RAG retrieval policy" can miss the Self-RAG paper, and "ResNe
 2. That title, or the name if there is no title, gets its own search. A title the model made up matches nothing, so it is ignored.
 3. Without a title, a paper counts if it is called that name or its abstract introduces it ("we propose ... (CRAG)"). Several papers can share a name, so the one closest to the question wins.
 
-`python -m evals.run_papers` measures this on 20 questions with known papers, some of which are only described and never named.
+`python -m evals.run_papers` measures this on 20 questions with 25 known papers, and counts how many are ticked for reading. "Without" leaves out the searches for names:
+
+| Questions | Papers | Without | With |
+| --- | --- | --- | --- |
+| Name a method, used while building this | 11 | 5 | 10 |
+| Name a method, not used | 6 | 4 | 6 |
+| Describe an idea without naming it | 8 | 4 | 4 |
+
+One run. Questions that only describe an idea are the weak spot, because this search cannot help them.
 
 ## How passages are found
 
@@ -115,6 +123,20 @@ Then add your keys to `.env`. Both are optional:
 | `LANGSMITH_API_KEY` | Runs are not traced |
 
 Run the tests with `pytest`. They need no keys or network.
+
+## How good whole answers are
+
+`python -m evals.run_answers` runs whole questions and has a separate model mark each answer against a short list of key points. From one run of 11 questions, 10 of which papers can answer:
+
+| Measure | Result |
+| --- | --- |
+| Key points covered, averaged over 10 questions | 67% |
+| Key points contradicted | 0 |
+| Written sentences that survived the source check | 94% |
+| Time for each question | 26 seconds |
+| Tokens for each question | 15,700 |
+
+The marking model has not been compared with a person yet, and it makes mistakes, so treat the first two rows as rough. `--sheet` writes a sheet for marking the same answers by hand, and `--report` then shows how often the two agree.
 
 ## Tracing
 
