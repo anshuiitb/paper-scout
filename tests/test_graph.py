@@ -98,7 +98,7 @@ def with_model(monkeypatch, review, revision="", verdicts=None, question="allowe
             rows = [line.partition(". ") for line in values["sentences"].splitlines()]
             return llm.Verdicts(verdicts=[llm.Verdict(sentence=int(n), conditions="", problem="", verdict=next(
                 (v for words, v in (verdicts or {}).items() if words in text), "supported")) for n, _, text in rows])
-        return {llm.Plan: llm.Plan(aspects=["What are reflection tokens"], queries=["reflection tokens"], named=[]),
+        return {llm.Plan: llm.Plan(aspects=["What are reflection tokens"], queries=["reflection tokens"], named=[], known=[]),
                 llm.Review: llm.Review(review=review, unanswered=[], notes=""),
                 llm.Revision: llm.Revision(rewrites=[llm.Rewrite(number=1, sentence=revision)]),
                 llm.QuestionSafety: llm.QuestionSafety(verdict=question),

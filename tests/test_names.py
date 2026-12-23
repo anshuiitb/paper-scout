@@ -53,3 +53,13 @@ def test_ordinary_words_and_unrelated_papers_are_not_named(monkeypatch):
     papers = [paper("Faster training", "We propose dropout with many samples."), paper("BERT: earthquake response")]
     named = [{"name": "Dropout", "title": "Dropout: A Simple Way"}, {"name": "BERT", "title": ""}]
     assert names.find_named("Does Dropout help BERT?", named, papers) == []
+
+
+def test_known_papers_need_the_exact_title_and_all_but_the_first_a_close_topic(monkeypatch):
+    known = names.with_known([{"name": "LoRA", "title": "LoRA: Low-Rank"}], ["LoRA: Low-Rank", " ", "Lost in the Middle", "Made Up"])
+    assert known[1:] == [{"name": "", "title": "Lost in the Middle", "sure": True}, {"name": "", "title": "Made Up", "sure": False}]
+    papers = [paper("Lost in the Middle of Mars"), paper("Lost in the Middle"), paper("Made Up")]
+    monkeypatch.setattr(names, "best_scores", lambda targets, texts: [2.0 for _ in texts])
+    assert names.find_named("Do models use the middle of a long input?", known[1:], papers) == [1, 2]
+    monkeypatch.setattr(names, "best_scores", lambda targets, texts: [-8.0 for _ in texts])
+    assert names.find_named("Do models use the middle of a long input?", known[1:], papers) == [1]

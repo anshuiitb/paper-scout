@@ -30,6 +30,8 @@ class Plan(BaseModel):
     queries: list[str] = Field(description="Keyword search queries")
     named: list[NamedPaper] = Field(description="Every specific method, model, dataset or paper the question names, with the "
                                                 "title of its paper. Empty only if the question names none")
+    known: list[str] = Field(description="Exact titles of up to 3 well-known papers whose main finding answers the question, "
+                                         "the most likely first. Empty if you know none")
 
 
 class Review(BaseModel):
@@ -73,22 +75,37 @@ class PassageSafety(BaseModel):
 
 
 def available() -> bool:
-    return bool(config.GROQ_API_KEY)
+    return bool(config.GROQ_API_KEY or config.GEMINI_API_KEY)
+
+
+def is_gemini(model: str) -> bool:
+    return model.startswith("gemini")
+
+
+def chat(model: str, retries: int, settings: dict):
+    if is_gemini(model):
+        from langchain_google_genai import ChatGoogleGenerativeAI  # only loaded if it is needed, to save memory
+        return ChatGoogleGenerativeAI(model=model, api_key=config.GEMINI_API_KEY, max_retries=retries,
+                                      timeout=60, **settings)
+    return ChatGroq(model=model, api_key=config.GROQ_API_KEY, temperature=0.2, max_retries=retries, timeout=90, **settings)
 
 
 def ask(model: str, prompt, schema: type[BaseModel], name: str, retries: int = 3, settings: dict | None = None, **values):
-    """Fill the prompt, call Groq and return a `schema` object. `name` labels the call in LangSmith."""
-    llm = ChatGroq(model=model, api_key=config.GROQ_API_KEY, temperature=0.2, max_retries=retries, timeout=90, **(settings or {}))
+    """Fill the prompt, call the model and return a `schema` object. `name` labels the call in LangSmith."""
     # Strict mode makes Groq follow the schema. The retry covers the rare reply that still does not.
-    structured = llm.with_structured_output(schema, method="json_schema", strict=model.startswith("openai/gpt-oss"))
+    strict = {} if is_gemini(model) else {"strict": model.startswith("openai/gpt-oss")}
+    structured = chat(model, retries, settings or {}).with_structured_output(schema, method="json_schema", **strict)
     chain = prompt | structured.with_retry(retry_if_exception_type=(OutputParserException, BadRequestError), stop_after_attempt=2)
     # The same prompt gets the same answer for a few hours, which saves the free quota when a question is repeated.
     return answers.get((model, schema.__name__, prompt.format(**values)), lambda: chain.with_config(run_name=name).invoke(values))
 
 
 def ask_first(models: list[str], prompt, schema: type[BaseModel], name: str, settings=lambda model: {}, **values):
-    """Ask the first model that is free. Only the last one waits for its limit to reset, so a busy model costs no time."""
-    models = [m for m in dict.fromkeys(models) if m]
+    """Ask the first model that is free, with Gemini last. Only the last one waits for its limit to reset, so a busy model
+    costs no time."""
+    models = [m for m in dict.fromkeys(models) if m] if config.GROQ_API_KEY else []
+    if config.GEMINI_API_KEY:
+        models.append(config.GEMINI_MODEL)
     for model in models[:-1]:
         try:
             return ask(model, prompt, schema, name, retries=0, settings=settings(model), **values)
@@ -118,7 +135,7 @@ def make_plan(question: str, version: str | None = None) -> Plan:
 
 
 def write_review(question: str, aspects: list[str], evidence: list[dict], version: str | None = None) -> Review:
-    return ask(config.WRITE_MODEL, prompts.write_prompt(version), Review, "write", question=question,
+    return ask_first([config.WRITE_MODEL], prompts.write_prompt(version), Review, "write", question=question,
                aspects="\n".join(f"- {a}" for a in aspects), excerpts=fenced(format_excerpts(evidence)))
 
 
@@ -132,6 +149,8 @@ def revise_sentences(failed: list[dict], evidence: list[dict]) -> Revision:
 
 def compare_settings(model: str) -> dict:
     """Groq counts max_tokens against the small limit on Qwen. The gpt-oss models need less thinking for this than usual."""
+    if is_gemini(model):
+        return {}
     return {"reasoning_effort": "low"} if model.startswith("openai/gpt-oss") else {"max_tokens": 950}
 
 
@@ -162,5 +181,5 @@ def classify_question(text: str) -> QuestionSafety:
 
 def find_instructions(passages: list[dict]) -> PassageSafety:
     """Uses the planning model, because Groq's free plan does not let the safety model read this much at once."""
-    return ask(config.PLAN_MODEL, prompts.passage_safety_prompt(), PassageSafety, "screen passages",
+    return ask_first([config.PLAN_MODEL], prompts.passage_safety_prompt(), PassageSafety, "screen passages",
                text=fenced(format_excerpts(passages)))

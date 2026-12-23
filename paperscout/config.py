@@ -27,9 +27,13 @@ JUDGE_MODEL = os.getenv("JUDGE_MODEL") or "qwen/qwen3.8-27b"  # a different fami
 CHECK_MODEL = os.getenv("CHECK_MODEL") or "qwen/qwen3.8-27b"
 CHECK_BACKUP = os.getenv("CHECK_BACKUP") or WRITE_MODEL
 CHECK_BATCH = 8  # sentences per call, to stay under that limit
+# Answers when every Groq model for a step is over its limit. Leave the key out to stay on Groq alone.
+GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "")
+GEMINI_MODEL = os.getenv("GEMINI_MODEL") or "gemini-3.5-flash-lite"
 SAFETY_MODEL = os.getenv("SAFETY_MODEL") or "openai/gpt-oss-safeguard-20b"
 
 MAX_NAMED = 5  # papers the question names that get their own searches
+MAX_KNOWN = 3  # papers the planning model knows that answer the question without being named
 MAX_SEARCHES = 8  # Hugging Face allows 50 in five minutes
 MIN_PAPERS = 3  # widen the search once below this
 PAPERS_TO_SCORE = _int("PAPERS_TO_SCORE", 16)

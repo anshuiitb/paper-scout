@@ -115,11 +115,12 @@ copy .env.example .env
 streamlit run app.py
 ```
 
-Then add your keys to `.env`. Both are optional:
+Then add your keys to `.env`. All are optional:
 
 | Key | Without it |
 |---|---|
 | `GROQ_API_KEY` | Answers are direct quotes instead of a written review |
+| `GEMINI_API_KEY` | There is no backup when Groq is over its limits |
 | `LANGSMITH_API_KEY` | Runs are not traced |
 
 Run the tests with `pytest`. They need no keys or network.

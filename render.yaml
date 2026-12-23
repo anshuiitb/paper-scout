@@ -8,6 +8,8 @@ services:
     envVars:
       - key: GROQ_API_KEY
         sync: false # Render asks for this value
+      - key: GEMINI_API_KEY
+        sync: false
       - key: LANGSMITH_API_KEY
         sync: false
       - key: LANGSMITH_TRACING

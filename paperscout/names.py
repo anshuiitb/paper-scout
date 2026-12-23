@@ -5,6 +5,9 @@
 2. Each title, or the name if the title is unknown, gets its own search. A title the model made up finds nothing, so it does no harm.
 3. A result counts as the named paper if its title says so, or if its abstract introduces the name.
 4. Several papers can share a name (at least four are called CRAG), so the one closest to the question wins.
+
+A question can also describe a paper without naming it. The planning model then suggests titles, which count only if a paper
+with exactly that title is found. All but the first must also be close to the question.
 """
 
 import re
@@ -46,6 +49,15 @@ def with_titles(question: str, suggested: list[tuple[str, str]] = ()) -> list[di
     return sorted(kept, key=lambda n: not n["title"])[:config.MAX_NAMED]  # those with a title are the surest
 
 
+def with_known(named: list[dict], titles: list[str]) -> list[dict]:
+    """Adds papers the model knows about. They have no name, because the question does not mention them."""
+    have = {normalize_title(n["title"]) for n in named}
+    new = [t for t in unique([squash(t) for t in titles]) if t and normalize_title(t) not in have]
+    # The first is the surest. An original paper may describe its idea in words so different from the question that
+    # comparing the two would reject it.
+    return named + [{"name": "", "title": t, "sure": i == 0} for i, t in enumerate(new[:config.MAX_KNOWN])]
+
+
 def add_searches(named: list[dict], queries: list[str]) -> list[str]:
     """Search for each title, or for the name if the title is unknown, and always keep room for the planned searches."""
     own = [n["title"] or n["name"] for n in named]
@@ -74,18 +86,24 @@ def introduces(abstract: str, name: str) -> bool:
     return bool(re.search(pattern.replace("NAME", re.escape(name)), re.sub(r"\\[a-z]+\{([^}]*)\}|[*_]", r"\1", abstract), re.I))
 
 
+def closeness(question: str, papers: list[Paper], options: list[int]) -> list[float]:
+    return best_scores([question], [f"{papers[i]['title']}. {papers[i]['abstract']}" for i in options])
+
+
 def find_named(question: str, named: list[dict], papers: list[Paper]) -> list[int]:
-    """The position in `papers` of each paper the question names, if it was found."""
+    """The position in `papers` of each paper the question names or describes, if it was found."""
     found = []
     for name in named:
         if exact := [i for i, p in enumerate(papers) if has_title(p, name)]:
-            found.append(exact[0])
+            if name["name"] or name.get("sure") or closeness(question, papers, exact[:1])[0] > config.RELEVANT_IF_NAMED:
+                found.append(exact[0])
+            continue
+        if not name["name"]:
             continue
         options = [i for i, p in enumerate(papers) if is_called(p["title"], name["name"])
                    or distinctive(name["name"]) and introduces(p["abstract"], name["name"])][:SAME_NAME]
         if options:
-            scores = best_scores([question], [f"{papers[i]['title']}. {papers[i]['abstract']}" for i in options])
-            score, best = max(zip(scores, options))
+            score, best = max(zip(closeness(question, papers, options), options))
             if score > config.RELEVANT_IF_NAMED:  # below that it only shares the name
                 found.append(best)
     return unique(found)

@@ -8,6 +8,7 @@ Each question lists the arXiv ids of the papers that should be found. The sets a
     tuned       names a method, and was used while building the search for named papers
     named       names a method, and was not
     described   describes the paper's idea without naming it
+    new         the same, but written after the search for described papers was built
 
 Hugging Face allows 50 searches in five minutes, so the script waits between questions once that is nearly used.
 """
@@ -52,7 +53,7 @@ def run(case: dict) -> dict:
 
 def report(done: dict) -> None:
     print(f"\n{'':12}{'papers':>8}{'found':>8}{'read':>8}{'read without name searches':>30}")
-    for name in ("tuned", "named", "described"):
+    for name in ("tuned", "named", "described", "new"):
         rows = [(c, done[c["question"]]) for c in CASES if c["set"] == name and c["question"] in done]
         total = sum(len(c["papers"]) for c, _ in rows)
         count = lambda run, step: sum(p in r[run][step] for c, r in rows for p in c["papers"])

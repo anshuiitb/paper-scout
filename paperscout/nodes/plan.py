@@ -3,7 +3,7 @@
 import logging
 
 from .. import llm
-from ..names import add_searches, with_titles
+from ..names import add_searches, with_known, with_titles
 from ..state import State
 from ..text import simple_plan
 
@@ -24,7 +24,7 @@ def make(state: State) -> State:
             queries = [q.strip() for q in result.queries if q.strip()][:5]
             if aspects and queries:
                 named = with_titles(state["question"], [(n.name, n.title) for n in result.named])
-                return {"aspects": aspects, "queries": queries, "named": named}
+                return {"aspects": aspects, "queries": queries, "named": with_known(named, result.known)}
         except Exception:  # any model or network failure: the simple plan still works
             log.exception("Planning with the language model failed")
         return {**simple_plan(state["question"]), "notes": ["The language model could not plan this search, so a simpler plan was used."]}
